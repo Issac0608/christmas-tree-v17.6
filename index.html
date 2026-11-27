@@ -62,9 +62,15 @@ body{
 .legend{position:fixed;left:clamp(18px,4.4vw,64px);bottom:clamp(20px,3.6vh,44px);
   margin:0;font-size:clamp(10.5px,.86vw,12px);font-weight:300;letter-spacing:.16em;
   color:rgba(244,247,255,.52);pointer-events:none;z-index:6;
-  padding:9px 13px;background:rgba(5,10,20,.34);border:1px solid rgba(255,255,255,.07);
-  backdrop-filter:blur(4px);max-width:min(64vw,640px)}
+  display:flex;align-items:center;gap:9px;padding:9px 10px 9px 13px;
+  background:rgba(5,10,20,.34);border:1px solid rgba(255,255,255,.07);
+  backdrop-filter:blur(4px);max-width:min(64vw,660px);transition:opacity .3s}
 .legend b{color:rgba(255,196,107,.9);font-weight:400}
+.legend-x{pointer-events:auto;cursor:pointer;flex:0 0 auto;width:16px;height:16px;
+  display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1;
+  color:rgba(244,247,255,.42);border-radius:50%;transition:color .2s,background .2s}
+.legend-x:hover{color:#ffd79a;background:rgba(255,196,107,.12)}
+.legend.hidden{display:none}
 
 /* ---------- 照片菜单按钮 ---------- */
 .album-btn{
@@ -73,11 +79,22 @@ body{
   padding:11px 18px;border:1px solid rgba(255,196,107,.34);border-radius:2px;
   background:rgba(10,18,34,.72);backdrop-filter:blur(8px);
   color:#ffe9c6;font-family:"Noto Serif SC",serif;font-size:12.5px;letter-spacing:.16em;
-  transition:background .25s,border-color .25s,transform .25s;
+  transition:background .25s,border-color .25s,transform .25s,width .25s,padding .25s;
 }
 .album-btn:hover{background:rgba(255,196,107,.14);border-color:rgba(255,196,107,.62)}
 .album-btn b{font-family:"Cormorant Garamond",serif;font-weight:400;font-size:14px;
   letter-spacing:.06em;color:#fff;opacity:.85}
+.album-btn .collapse-x{width:15px;height:15px;display:flex;align-items:center;justify-content:center;
+  font-size:12px;line-height:1;color:rgba(255,233,198,.45);border-radius:50%;
+  transition:color .2s,background .2s;margin-left:2px}
+.album-btn .collapse-x:hover{color:#ffd79a;background:rgba(255,196,107,.18)}
+.album-btn .mark{display:none;width:15px;height:12px;border:1.2px solid rgba(255,214,158,.88);
+  border-radius:1px;position:relative}
+.album-btn .mark::after{content:'';position:absolute;left:2px;top:2px;width:4px;height:4px;
+  border-radius:50%;background:rgba(255,214,158,.88)}
+.album-btn.collapsed{padding:0;width:40px;height:40px;justify-content:center;gap:0;border-radius:50%}
+.album-btn.collapsed .label,.album-btn.collapsed b,.album-btn.collapsed .collapse-x{display:none}
+.album-btn.collapsed .mark{display:block}
 
 /* ---------- 照片面板 ---------- */
 .panel{
@@ -187,9 +204,17 @@ body{
   </div>
 </header>
 
-<p class="legend"><span id="legendText">拖动旋转 &nbsp;&middot;&nbsp; 滚轮缩放 &nbsp;&middot;&nbsp; 点击<b>发光</b>的礼物拆照片</span></p>
+<p class="legend" id="legend">
+  <span id="legendText">拖动旋转 &nbsp;&middot;&nbsp; 滚轮缩放 &nbsp;&middot;&nbsp; 双击树身看它碎开 &nbsp;&middot;&nbsp; 点<b>发光</b>的礼物拆照片</span>
+  <span class="legend-x" id="legendX" role="button" tabindex="0" aria-label="关闭提示" title="关闭提示">&#10005;</span>
+</p>
 
-<button class="album-btn" id="albumBtn">照片菜单 <b id="albumCount">0/15</b></button>
+<button class="album-btn" id="albumBtn" aria-label="照片菜单">
+  <span class="mark" aria-hidden="true"></span>
+  <span class="label">照片菜单</span>
+  <b id="albumCount">0/15</b>
+  <span class="collapse-x" id="albumCollapse" role="button" tabindex="0" title="收起菜单" aria-label="收起菜单">&#10005;</span>
+</button>
 
 <aside class="panel" id="albumPanel" aria-label="照片菜单">
   <div class="panel-head">
@@ -258,48 +283,93 @@ body{
   };
 
   /* ================= 树体几何 ================= */
-  var R = 0.322;
-  var TURNS = 12;
+  var R = 0.332;
+
   function radiusAt(t) {
-    return R * Math.pow(1 - t, 1.15) * (1 + 0.065 * Math.sin(t * Math.PI * 14));
+    /* 冷杉的层：每一层下宽上收，拼出带裙边的锥形 */
+    var tierN = 9;
+    var u = t * tierN - Math.floor(t * tierN);
+    var skirt = 1.16 - 0.30 * Math.pow(u, 0.78);
+    return R * Math.pow(1 - t, 1.0) * skirt;
   }
+
+  /* 轮廓的细微抖动，避免出现几何味很重的直线边 */
+  var bodyJitA = [], bodyJitB = [];
+  (function () {
+    for (var i = 0; i <= 92; i++) {
+      bodyJitA.push((Math.random() - 0.5) * 0.055);
+      bodyJitB.push((Math.random() - 0.5) * 0.030);
+    }
+  })();
 
   var needles = [], ornaments = [], bulbs = [];
 
-  function addNeedle(x, y, z, h) {
+  function addNeedle(x, y, z, h, sizeScale, warm) {
     var roll = Math.random();
-    var spr = roll < 0.14 ? SPR.needleD
-            : roll < 0.50 ? SPR.needleA
-            : roll < 0.78 ? SPR.needleB
+    var spr;
+    if (warm && roll < 0.45) spr = SPR.needleD;
+    else spr = roll < 0.10 ? SPR.needleD
+            : roll < 0.52 ? SPR.needleA
+            : roll < 0.84 ? SPR.needleB
             : SPR.needleC;
+    var rAt = radiusAt(h) || 0.0001;
+    var rel = Math.sqrt(x * x + z * z) / rAt;
     needles.push({
       kind: 'n', x: x, y: y, z: z, h: h, spr: spr,
-      size: 0.0084 + Math.random() * 0.0042,
-      reveal: 1, rz: 0, sx: 0, sy: 0, persp: 1
+      size: (0.0072 + Math.random() * 0.0044) * (sizeScale || 1),
+      alpha: 0.70 + Math.random() * 0.30,
+      radRel: clamp(rel, 0, 1.2),
+      reveal: 1, rz: 0, sx: 0, sy: 0, persp: 1,
+      sd: Math.random() * Math.PI * 2,
+      sr: 0.35 + Math.random() * 0.75
     });
   }
 
-  (function buildSpiral() {
-    var strands = 7, per = 260;
-    for (var s = 0; s < strands; s++) {
-      var off = s * Math.PI * 2 / strands;
-      for (var j = 0; j < per; j++) {
-        var u = j / per;
-        var t = 1 - u;
-        var rad = radiusAt(t);
-        var th = off + u * TURNS * Math.PI * 2;
-        var jr = 1 + (Math.random() - 0.5) * 0.14;
-        addNeedle(rad * jr * Math.cos(th), (t - 0.5) + (Math.random() - 0.5) * 0.018, rad * jr * Math.sin(th), t);
+  var branchesGeo = [];
+
+  (function buildBranches() {
+    var levels = 30;
+    for (var L = 0; L < levels; L++) {
+      var t = 0.03 + (L / (levels - 1)) * 0.955;
+      var baseY = t - 0.5;
+      var span = radiusAt(t);
+      var branches = 4 + Math.round(4 * (1 - t));
+      for (var b = 0; b < branches; b++) {
+        var az = (b / branches) * Math.PI * 2 + L * 0.62 + (Math.random() - 0.5) * 0.4;
+        var segs = 4 + Math.round(7 * (1 - t * 0.55));
+        var ca = Math.cos(az), sa = Math.sin(az);
+        branchesGeo.push({ t: t, az: az, span: span, y: baseY, seed: Math.random() });
+        for (var s = 1; s <= segs; s++) {
+          var u = s / segs;
+          var rr = span * Math.pow(u, 0.92) * (0.96 + Math.random() * 0.08);
+          var droop = 0.052 * Math.pow(u, 1.9) * (0.7 + (1 - t));
+          var jx = (Math.random() - 0.5) * 0.013;
+          var jy = (Math.random() - 0.5) * 0.013;
+          var jz = (Math.random() - 0.5) * 0.013;
+          var sc = 0.82 + 0.42 * u;
+          addNeedle(rr * ca + jx, baseY - droop + jy, rr * sa + jz, t, sc, u > 0.55);
+          if (Math.random() < 0.34) {
+            addNeedle(rr * ca * 0.80 - sa * 0.007, baseY - droop * 0.78 + 0.004,
+                      rr * sa * 0.80 + ca * 0.007, t, sc * 0.9, false);
+          }
+        }
+        /* 枝尖的针叶簇，让每一层都有明显的"枝梢" */
+        for (var tip = 0; tip < 3; tip++) {
+          var dz = (tip - 1) * 0.055;
+          var tr = span * (1.0 + tip * 0.02);
+          addNeedle(tr * ca - sa * dz, baseY - 0.062 - tip * 0.004, tr * sa + ca * dz,
+                    t, 1.25 + Math.random() * 0.3, true);
+        }
       }
     }
   })();
 
-  (function buildVolume() {
-    for (var i = 0; i < 880; i++) {
-      var t = 1 - Math.sqrt(Math.random());
-      var rad = radiusAt(t) * (0.5 + 0.5 * Math.random());
+  (function buildInner() {
+    for (var i = 0; i < 580; i++) {
+      var t = 1 - Math.pow(Math.random(), 0.85);
+      var rad = radiusAt(t) * (0.24 + 0.62 * Math.random());
       var th = Math.random() * Math.PI * 2;
-      addNeedle(rad * Math.cos(th), t - 0.5, rad * Math.sin(th), t);
+      addNeedle(rad * Math.cos(th), t - 0.5 - 0.01, rad * Math.sin(th), t, 0.85, false);
     }
   })();
 
@@ -313,7 +383,8 @@ body{
         kind: 'o', x: rad * Math.cos(th), y: t - 0.5, z: rad * Math.sin(th), h: t,
         spr: palette[(i * 7) % palette.length],
         size: 0.0125 + Math.random() * 0.0075,
-        reveal: 1, rz: 0, sx: 0, sy: 0, persp: 1
+        reveal: 1, rz: 0, sx: 0, sy: 0, persp: 1,
+        sd: Math.random() * Math.PI * 2, sr: 0.4 + Math.random() * 0.5
       });
     }
   })();
@@ -350,24 +421,27 @@ body{
   for (var vi = 0; vi < 8; vi++) tmpV.push({ x: 0, y: 0, z: 0 });
 
   var decoGifts = [];
+  var groundGifts = [];
   var photoGifts = [];
   var allGifts = [];
 
-  function makeGift(x, y, z, size, hasPhoto) {
+  function makeGift(x, y, z, size, hasPhoto, mode) {
     var roll = Math.random();
     var col = hasPhoto ? [206, 166, 84]
             : roll < 0.54 ? [196, 56, 50]
             : roll < 0.97 ? [32, 116, 76]
             : [212, 168, 74];
+    var isGround = mode === 'ground';
     return {
       kind: 'g',
       x: x, y: y, z: z, s: size, col: col,
-      rotY: Math.random() * Math.PI * 2,
-      rotX: (Math.random() - 0.5) * 0.8,
-      spinY: (Math.random() - 0.5) * 0.55,
-      spinX: (Math.random() - 0.5) * 0.3,
+      ground: isGround,
+      rotY: isGround ? Math.random() * Math.PI * 2 : Math.random() * Math.PI * 2,
+      rotX: isGround ? 0 : (Math.random() - 0.5) * 0.8,
+      spinY: isGround ? 0 : (Math.random() - 0.5) * 0.55,
+      spinX: isGround ? 0 : (Math.random() - 0.5) * 0.3,
       bob: Math.random() * Math.PI * 2,
-      bobAmp: 0.006 + Math.random() * 0.012,
+      bobAmp: isGround ? 0 : 0.006 + Math.random() * 0.012,
       spawnDelay: Math.random() * 0.55,
       hasPhoto: !!hasPhoto,
       opened: false,
@@ -378,7 +452,7 @@ body{
 
   function buildDecoGifts() {
     decoGifts = [];
-    var count = mobile ? 22 : 40;
+    var count = mobile ? 20 : 36;
     for (var i = 0; i < count; i++) {
       var rad = 0.345 + Math.random() * 0.29;
       var th = Math.random() * Math.PI * 2;
@@ -387,7 +461,29 @@ body{
       var minR = radiusAt(t) + 0.10;
       if (rad < minR) rad = minR + Math.random() * 0.09;
       var sz = (0.015 + Math.random() * 0.026) * (mobile ? 0.84 : 1);
-      decoGifts.push(makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), sz, false));
+      decoGifts.push(makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), sz, false, 'orbit'));
+    }
+  }
+
+  /* 堆在树脚下的礼物：贴地、不漂浮、不自转 */
+  function buildGroundGifts() {
+    groundGifts = [];
+    var n = mobile ? 8 : 12;
+    for (var i = 0; i < n; i++) {
+      var th = (i / n) * Math.PI * 2 + 0.35 + (Math.random() - 0.5) * 0.20;
+      var rad = 0.265 + Math.random() * 0.19;
+      var s = (0.026 + Math.random() * 0.020) * (mobile ? 0.86 : 1);
+      var cxr = Math.cos(th), sxr = Math.sin(th);
+      var g = makeGift(rad * cxr, -0.5 + s, rad * sxr, s, false, 'ground');
+      g.rotY = Math.floor(Math.random() * 4) * (Math.PI / 2) + 0.12;
+      groundGifts.push(g);
+
+      if (i % 3 === 0) {
+        var s2 = s * 0.72;
+        var g2 = makeGift(rad * cxr - 0.012, -0.5 + 2 * s + s2, rad * sxr + 0.010, s2, false, 'ground');
+        g2.rotY = g.rotY + 0.46;
+        groundGifts.push(g2);
+      }
     }
   }
 
@@ -401,12 +497,12 @@ body{
       var th = (k / Math.max(1, filled.length)) * Math.PI * 2 + 0.5;
       var rad = 0.30 + (k % 3) * 0.055;
       var yy = 0.40 - (slot % 5) * 0.20 + (slot > 4 ? 0.06 : 0);
-      var g = makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), 0.036 + (k % 3) * 0.005, true);
+      var g = makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), 0.036 + (k % 3) * 0.005, true, 'orbit');
       g.photoIdx = idx;
       g.bobAmp = 0.010 + Math.random() * 0.010;
       photoGifts.push(g);
     }
-    allGifts = decoGifts.concat(photoGifts);
+    allGifts = groundGifts.concat(decoGifts, photoGifts);
   }
 
   /* ================= 照片存储 ================= */
@@ -560,24 +656,40 @@ body{
   function buildMountains() {
     mts = [];
     var layers = [
-      { base: 0.585, amp: 0.265, freq: 1.7, seed: 0.34, c1: '#1d3050', c2: '#0e1a2e' },
-      { base: 0.685, amp: 0.175, freq: 2.6, seed: 0.71, c1: '#152440', c2: '#08111f' },
-      { base: 0.775, amp: 0.090, freq: 4.3, seed: 0.17, c1: '#0b1526', c2: '#04070d' }
+      { base: 0.560, amp: 0.285, freq: 2.0, seed: 0.34, c1: '#22405f', c2: '#0d1828', snow: 0.14, rim: 0.10 },
+      { base: 0.664, amp: 0.195, freq: 3.2, seed: 0.71, c1: '#1a2e48', c2: '#080f1c', snow: 0.08, rim: 0.07 },
+      { base: 0.772, amp: 0.104, freq: 5.4, seed: 0.17, c1: '#0a1322', c2: '#03060c', snow: 0, rim: 0.04 }
     ];
     for (var i = 0; i < layers.length; i++) {
       var L = layers[i];
-      var n = Math.max(52, Math.round(W / 13));
-      var pts = [];
+      var n = Math.max(64, Math.round(W / 11));
+      var pts = [], topY = H;
       for (var k = 0; k <= n; k++) {
         var u = k / n;
-        var h1 = tri(u * L.freq + L.seed);
-        var h2 = tri(u * L.freq * 2.6 + L.seed * 2.1);
-        var h3 = tri(u * L.freq * 5.1 + L.seed * 3.7);
-        var valley = 0.60 + 0.40 * Math.abs((u - 0.5) * 2);
-        var hgt = L.amp * H * (0.60 * h1 + 0.26 * h2 + 0.14 * h3) * valley;
-        pts.push({ x: u * W, y: Math.max(H * 0.05, L.base * H - hgt) });
+        var h1 = Math.pow(tri(u * L.freq + L.seed), 1.55);
+        var h2 = Math.pow(tri(u * L.freq * 2.7 + L.seed * 2.1), 1.7);
+        var h3 = tri(u * L.freq * 6.2 + L.seed * 3.7);
+        var valley = 0.52 + 0.48 * Math.abs((u - 0.5) * 2);
+        var hgt = L.amp * H * (0.56 * h1 + 0.28 * h2 + 0.16 * h3) * valley;
+        var y = Math.max(H * 0.035, L.base * H - hgt);
+        if (y < topY) topY = y;
+        pts.push({ x: u * W, y: y });
       }
-      mts.push({ pts: pts, base: L.base, c1: L.c1, c2: L.c2 });
+      var caps = [];
+      if (L.snow > 0) {
+        for (var pi = 1; pi < n; pi++) {
+          var p0 = pts[pi];
+          if (p0.y <= pts[pi - 1].y && p0.y < pts[pi + 1].y &&
+              (L.base * H - p0.y) > L.amp * H * 0.42) {
+            caps.push({
+              x: p0.x, y: p0.y,
+              w: W * (0.026 + Math.random() * 0.040),
+              h: H * (0.030 + Math.random() * 0.040)
+            });
+          }
+        }
+      }
+      mts.push({ pts: pts, base: L.base, c1: L.c1, c2: L.c2, snow: L.snow, rim: L.rim, topY: topY, caps: caps });
     }
   }
 
@@ -665,24 +777,75 @@ body{
   function drawMountains() {
     for (var i = 0; i < mts.length; i++) {
       var m = mts[i];
-      var grd = ctx.createLinearGradient(0, m.base * H - H * 0.2, 0, H);
+      var pts = m.pts, last = pts.length - 1;
+
+      var grd = ctx.createLinearGradient(0, m.topY, 0, m.base * H + H * 0.16);
       grd.addColorStop(0, m.c1);
+      grd.addColorStop(0.55, m.c2);
       grd.addColorStop(1, m.c2);
       ctx.fillStyle = grd;
       ctx.beginPath();
-      ctx.moveTo(m.pts[0].x, m.pts[0].y);
-      for (var k = 1; k < m.pts.length; k++) ctx.lineTo(m.pts[k].x, m.pts[k].y);
-      ctx.lineTo(W, H);
-      ctx.lineTo(0, H);
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (var k = 1; k <= last; k++) ctx.lineTo(pts[k].x, pts[k].y);
+      ctx.lineTo(W, H); ctx.lineTo(0, H);
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = 'rgba(150,190,255,0.09)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(m.pts[0].x, m.pts[0].y);
-      for (var k2 = 1; k2 < m.pts.length; k2++) ctx.lineTo(m.pts[k2].x, m.pts[k2].y);
-      ctx.stroke();
+      /* 雪线：沿峰顶向下渐隐的冷白，被山体裁掉后只在峰顶露出 */
+      if (m.snow > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (var k2 = 1; k2 <= last; k2++) ctx.lineTo(pts[k2].x, pts[k2].y);
+        ctx.lineTo(W, H); ctx.lineTo(0, H);
+        ctx.closePath();
+        ctx.clip();
+        var sh = H * 0.10;
+        var sg = ctx.createLinearGradient(0, m.topY, 0, m.topY + sh);
+        sg.addColorStop(0, 'rgba(198,222,255,' + m.snow + ')');
+        sg.addColorStop(0.35, 'rgba(170,205,250,' + (m.snow * 0.35) + ')');
+        sg.addColorStop(1, 'rgba(170,205,250,0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, m.topY - 2, W, sh + 2);
+        ctx.restore();
+      }
+
+      /* 峰顶积雪：只在局部最高点上加一小块雪帽 */
+      if (m.snow > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (var k4 = 1; k4 <= last; k4++) ctx.lineTo(pts[k4].x, pts[k4].y);
+        ctx.lineTo(W, H); ctx.lineTo(0, H);
+        ctx.closePath();
+        ctx.clip();
+        for (var c0 = 0; c0 < m.caps.length; c0++) {
+          var cap = m.caps[c0];
+          var cg = ctx.createLinearGradient(0, cap.y, 0, cap.y + cap.h);
+          cg.addColorStop(0, 'rgba(226,240,255,' + (0.20 + m.snow * 0.9) + ')');
+          cg.addColorStop(0.62, 'rgba(198,224,255,' + (0.06 + m.snow * 0.30) + ')');
+          cg.addColorStop(1, 'rgba(198,224,255,0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.moveTo(cap.x, cap.y - 1);
+          ctx.lineTo(cap.x + cap.w, cap.y + cap.h);
+          ctx.lineTo(cap.x + cap.w * 0.34, cap.y + cap.h * 0.72);
+          ctx.lineTo(cap.x, cap.y + cap.h * 0.9);
+          ctx.lineTo(cap.x - cap.w * 0.30, cap.y + cap.h * 0.70);
+          ctx.lineTo(cap.x - cap.w, cap.y + cap.h);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      /* 山脚雾气，制造层间纵深 */
+      var mg = ctx.createLinearGradient(0, m.base * H - H * 0.09, 0, m.base * H + H * 0.11);
+      mg.addColorStop(0, 'rgba(140,180,245,0)');
+      mg.addColorStop(0.40, 'rgba(140,180,245,0.13)');
+      mg.addColorStop(1, 'rgba(140,180,245,0)');
+      ctx.fillStyle = mg;
+      ctx.fillRect(0, m.base * H - H * 0.09, W, H * 0.22);
     }
   }
 
@@ -758,26 +921,189 @@ body{
     return a < 0 ? 0 : a > 1 ? 1 : a;
   }
 
+  /* 树体：一个暗色实体锥，让针叶有"长在树上"的依托 */
+  function drawTreeBody(env) {
+    var steps = 90;
+    var topY = cy - treeH * 0.5;
+    var botY = cy + treeH * 0.5;
+    var grow = 1 + env * 0.14;
+
+    ctx.save();
+    ctx.globalAlpha = clamp(1 - env * 0.55, 0.2, 1);
+    ctx.beginPath();
+    for (var i = 0; i <= steps; i++) {
+      var t1 = 1 - i / steps;
+      var r1 = radiusAt(t1) * treeH * 0.95 * grow * (1 + bodyJitA[i % 92]);
+      var y1 = cy - (t1 - 0.5) * treeH + bodyJitB[i % 92] * 0.4 * treeH * 0.05;
+      if (i === 0) ctx.moveTo(cx + r1 * 0.03, y1);
+      else ctx.lineTo(cx + r1, y1);
+    }
+    for (var j = 0; j <= steps; j++) {
+      var t2 = j / steps;
+      var r2 = radiusAt(t2) * treeH * 0.95 * grow * (1 + bodyJitA[(j + 37) % 92]);
+      ctx.lineTo(cx - r2, cy - (t2 - 0.5) * treeH + bodyJitB[(j + 37) % 92] * 0.4 * treeH * 0.05);
+    }
+    ctx.closePath();
+
+    var bg = ctx.createLinearGradient(cx - treeH * 0.42, topY, cx + treeH * 0.30, botY);
+    bg.addColorStop(0, 'rgba(28,66,48,0.52)');
+    bg.addColorStop(0.38, 'rgba(12,34,26,0.60)');
+    bg.addColorStop(0.76, 'rgba(5,17,14,0.70)');
+    bg.addColorStop(1, 'rgba(3,10,8,0.76)');
+    ctx.fillStyle = bg;
+    ctx.fill();
+
+    /* 侧面明暗，做出圆柱体的转折 */
+    ctx.clip();
+
+    /* 每一层裙边的圆盘暗部：让层与层的接缝有真实的转折 */
+    for (var tier = 1; tier < 9; tier++) {
+      var t3 = tier / 9;
+      var y3 = cy - (t3 - 0.5) * treeH;
+      var rx3 = radiusAt(t3) * treeH * 0.97 * grow;
+      var ry3 = Math.max(2.5, rx3 * 0.15);
+      ctx.fillStyle = 'rgba(0,9,7,0.26)';
+      ctx.beginPath();
+      ctx.ellipse(cx, y3 - ry3 * 0.15, rx3, ry3, 0, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(130,196,150,0.05)';
+      ctx.beginPath();
+      ctx.ellipse(cx, y3 - ry3 * 0.9, rx3 * 0.96, ry3 * 0.9, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
+
+    /* 底部落地圆盘，把"一刀切"的平底变成有厚度的树脚 */
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = clamp(1 - env * 0.55, 0.2, 1);
+    var bRx = radiusAt(0.02) * treeH * 0.95 * grow;
+    var bRy = bRx * 0.20;
+    var eg = ctx.createLinearGradient(0, botY - bRy, 0, botY + bRy);
+    eg.addColorStop(0, 'rgba(10,30,23,0.55)');
+    eg.addColorStop(0.5, 'rgba(5,16,13,0.68)');
+    eg.addColorStop(1, 'rgba(3,9,7,0.42)');
+    ctx.fillStyle = eg;
+    ctx.beginPath();
+    ctx.ellipse(cx, botY, bRx, bRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  var brTmpA = { sx: 0, sy: 0, rz: 0, p: 1 }, brTmpB = { sx: 0, sy: 0, rz: 0, p: 1 }, brTmpC = { sx: 0, sy: 0, rz: 0, p: 1 };
+  var brList = [];
+
+  /* 枝干骨架：从树干向外下垂的枝，撑出层次 */
+  function drawBranches(env) {
+    brList.length = 0;
+    for (var i = 0; i < branchesGeo.length; i++) {
+      var b = branchesGeo[i];
+      if (b.t < 0.12) continue;
+      var ca = Math.cos(b.az), sa = Math.sin(b.az);
+      var droop = 0.052 * (0.7 + (1 - b.t));
+      if (b.y - droop < -0.48) droop = b.y + 0.48;
+      proj(0, b.y + 0.006, 0, brTmpA);
+      var midR = b.span * 0.48, tipR = b.span * 1.04;
+      proj(midR * ca, b.y - droop * 0.30, midR * sa, brTmpB);
+      proj(tipR * ca, b.y - droop, tipR * sa, brTmpC);
+      brList.push({
+        ax: brTmpA.sx, ay: brTmpA.sy, bx: brTmpB.sx, by: brTmpB.sy,
+        cx: brTmpC.sx, cy2: brTmpC.sy, z: brTmpC.rz,
+        w: tipR * treeH * 0.012
+      });
+    }
+    brList.sort(function (p, q) { return p.z - q.z; });
+    ctx.save();
+    ctx.globalAlpha = clamp(1 - env * 0.6, 0.25, 1);
+    for (var k = 0; k < brList.length; k++) {
+      var it = brList[k];
+      var near = 0.55 + 0.45 * (0.5 + it.z / (2 * R));
+      ctx.strokeStyle = 'rgba(5,20,15,' + (0.46 * near) + ')';
+      ctx.lineWidth = Math.max(0.6, it.w);
+      ctx.beginPath();
+      ctx.moveTo(it.ax, it.ay);
+      ctx.quadraticCurveTo(it.bx, it.by, it.cx, it.cy2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(120,190,140,' + (0.07 * near) + ')';
+      ctx.lineWidth = Math.max(0.4, it.w * 0.42);
+      ctx.beginPath();
+      ctx.moveTo(it.ax, it.ay);
+      ctx.quadraticCurveTo(it.bx, it.by, it.cx, it.cy2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   var renderRefs = [];
+
+  function easeInOutCubic(k) {
+    return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  }
+
+  /* 整树破碎 / 重组 */
+  var shatter = { t: -1, dur: 2.6 };
+  function shatterEnv() {
+    if (shatter.t < 0) return 0;
+    var p = shatter.t / shatter.dur;
+    if (p >= 1) { shatter.t = -1; return 0; }
+    if (p < 0.32) return easeOutCubic(p / 0.32);
+    return 1 - easeInOutCubic((p - 0.32) / 0.68);
+  }
+  function triggerShatter() {
+    if (shatter.t >= 0) return;
+    shatter.t = 0;
+    for (var i = 0; i < 26; i++) {
+      spawnShards(cx + (Math.random() - 0.5) * treeH * 0.5,
+                  cy + (Math.random() - 0.5) * treeH * 0.4,
+                  ['rgba(255,214,150,1)', 'rgba(150,230,190,1)', 'rgba(255,255,255,1)'][i % 3], 6);
+    }
+  }
 
   function drawTreeAndGifts(t) {
     renderRefs.length = 0;
+    var env = shatterEnv();
+
+    drawTreeBody(env);
+    drawBranches(env);
 
     for (var i = 0; i < needles.length; i++) {
       var n = needles[i];
-      proj(n.x, n.y, n.z, n);
+      if (env > 0) {
+        var sp = env * (0.40 + n.sr * 0.80);
+        var ang = env * (0.55 + n.sr * 0.45) * (n.sd > Math.PI ? -1 : 1);
+        var ca = Math.cos(ang), sa = Math.sin(ang);
+        var rx0 = (n.x * ca - n.z * sa) * (1 + sp) + Math.cos(n.sd) * env * 0.10 * n.sr;
+        var rz0 = (n.x * sa + n.z * ca) * (1 + sp) + Math.sin(n.sd) * env * 0.10 * n.sr;
+        var ry0 = n.y + Math.sin(n.sd) * env * 0.22 * n.sr;
+        proj(rx0, ry0, rz0, n);
+      } else {
+        proj(n.x, n.y, n.z, n);
+      }
       n.reveal = revealAlpha(n.h);
       renderRefs.push(n);
     }
     for (var o = 0; o < ornaments.length; o++) {
       var orn = ornaments[o];
-      proj(orn.x, orn.y, orn.z, orn);
+      if (env > 0) {
+        var sp2 = env * (0.30 + orn.sr * 0.55);
+        proj(orn.x * (1 + sp2) + Math.cos(orn.sd) * env * 0.08,
+             orn.y + Math.sin(orn.sd) * env * 0.18,
+             orn.z * (1 + sp2) + Math.sin(orn.sd) * env * 0.08, orn);
+      } else {
+        proj(orn.x, orn.y, orn.z, orn);
+      }
       orn.reveal = revealAlpha(orn.h);
       renderRefs.push(orn);
     }
     for (var b = 0; b < bulbs.length; b++) {
       var bl = bulbs[b];
-      proj(bl.x, bl.y, bl.z, bl);
+      if (env > 0) {
+        var sp3 = env * 0.55;
+        proj(bl.x * (1 + sp3), bl.y + Math.sin(bl.phase) * env * 0.16, bl.z * (1 + sp3), bl);
+      } else {
+        proj(bl.x, bl.y, bl.z, bl);
+      }
       bl.reveal = revealAlpha(bl.h);
       renderRefs.push(bl);
     }
@@ -787,6 +1113,7 @@ body{
       var spawn = clamp((intro * 3.1 - gift.spawnDelay) / 1.0, 0, 1);
       var k = easeOutCubic(spawn);
       var gy = gift.y + Math.sin(t * 0.75 + gift.bob) * gift.bobAmp;
+      if (gift.ground && env > 0) gy += env * 0.10;
       proj(gift.x * k, gy * k, gift.z * k, gift);
       gift.grow = 0.42 + 0.58 * k;
       gift.hitR = Math.max(20, gift.s * gift.grow * treeH * gift.persp * 1.55);
@@ -795,14 +1122,26 @@ body{
 
     renderRefs.sort(function (a, b2) { return a.rz - b2.rz; });
 
+    /* 树心暖光，让针叶有体积和温度 */
+    ctx.globalCompositeOperation = 'lighter';
+    var tg = ctx.createRadialGradient(cx, cy - treeH * 0.06, 0, cx, cy - treeH * 0.06, treeH * 0.66);
+    tg.addColorStop(0, 'rgba(255,190,120,' + (0.03 + env * 0.08) + ')');
+    tg.addColorStop(0.55, 'rgba(255,170,95,0.02)');
+    tg.addColorStop(1, 'rgba(255,170,95,0)');
+    ctx.fillStyle = tg;
+    ctx.beginPath();
+    ctx.arc(cx, cy - treeH * 0.06, treeH * 0.66, 0, Math.PI * 2);
+    ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
+
     for (var r = 0; r < renderRefs.length; r++) {
       var it = renderRefs[r];
       if (it.kind === 'n') {
         if (it.reveal <= 0) continue;
-        var depth = 0.30 + 0.70 * (0.5 + it.rz / (2 * R));
-        var size = it.size * treeH * it.persp * 2.8;
-        ctx.globalAlpha = clamp(depth, 0, 1) * it.reveal * 0.86;
+        var depth = 0.28 + 0.72 * (0.5 + it.rz / (2 * R));
+        var size = it.size * treeH * it.persp * 2.30;
+        var shellA = 0.40 + 0.60 * clamp(it.radRel, 0, 1);
+        ctx.globalAlpha = clamp(depth, 0, 1) * it.reveal * 0.74 * it.alpha * shellA;
         ctx.drawImage(it.spr, it.sx - size / 2, it.sy - size / 2, size, size);
       } else if (it.kind === 'g') {
         drawGift(it, t);
@@ -879,6 +1218,22 @@ body{
     var cyaw = Math.cos(g.rotY), syaw = Math.sin(g.rotY);
     var cpit = Math.cos(g.rotX), spit = Math.sin(g.rotX);
     var ox = g.x * (g.grow - 0.42) / 0.58;
+
+    /* 落地礼物：脚下投影，坐实"堆在树下"的感觉 */
+    if (g.ground) {
+      var sw = s * treeH * g.persp * 2.0;
+      var syy = g.sy + s * treeH * g.persp * 1.02;
+      ctx.save();
+      ctx.translate(g.sx, syy);
+      ctx.scale(1, 0.40);
+      var shd = ctx.createRadialGradient(0, 0, 0, 0, 0, sw);
+      shd.addColorStop(0, 'rgba(3,8,18,0.58)');
+      shd.addColorStop(0.62, 'rgba(3,8,18,0.26)');
+      shd.addColorStop(1, 'rgba(3,8,18,0)');
+      ctx.fillStyle = shd;
+      ctx.beginPath(); ctx.arc(0, 0, sw, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
 
     for (var i = 0; i < 8; i++) {
       var lx = CORN[i][0] * s, ly = CORN[i][1] * s, lz = CORN[i][2] * s;
@@ -1091,6 +1446,8 @@ body{
       g.rotX += g.spinX * dt;
     }
 
+    if (shatter.t >= 0) shatter.t += dt;
+
     if (!pointerDown) targetYaw += autoSpin * dt;
     cam.yaw += (targetYaw - cam.yaw) * Math.min(1, dt * 6);
     cam.pitch += (targetPitch - cam.pitch) * Math.min(1, dt * 6);
@@ -1106,6 +1463,7 @@ body{
   var pointers = {};
   var pointerDown = false;
   var dragStartX = 0, dragStartY = 0, lastX = 0, lastY = 0, dragDist = 0;
+  var lastTapAt = 0, lastTapX = 0, lastTapY = 0;
   var pinchStart = 0, pinchDist0 = 0;
   var hoverGift = null;
 
@@ -1152,8 +1510,11 @@ body{
       var dy = e.clientY - lastY;
       lastX = e.clientX; lastY = e.clientY;
       dragDist += Math.abs(dx) + Math.abs(dy);
-      targetYaw += dx * 0.0062;
-      targetPitch = clamp(targetPitch + dy * 0.0030, -0.30, 0.34);
+      /* 手机端加大灵敏度，手指划一小段就能转得动 */
+      var yawSens = mobile ? 0.0132 : 0.0070;
+      var pitchSens = mobile ? 0.0054 : 0.0032;
+      targetYaw += dx * yawSens;
+      targetPitch = clamp(targetPitch + dy * pitchSens, -0.30, 0.34);
     } else {
       var hit = giftAt(e.clientX, e.clientY);
       if (hit !== hoverGift) {
@@ -1171,7 +1532,22 @@ body{
 
     if (wasDown && dragDist < 8 && !photoOpen) {
       var hit = giftAt(e.clientX, e.clientY);
-      if (hit) openPhoto(hit);
+      if (hit) {
+        openPhoto(hit);
+        lastTapAt = 0;
+        return;
+      }
+      /* 双击 / 双指轻点树身：整树破碎 */
+      var nowMs = performance.now();
+      if (nowMs - lastTapAt < 340 &&
+          Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 46) {
+        triggerShatter();
+        lastTapAt = 0;
+      } else {
+        lastTapAt = nowMs;
+        lastTapX = e.clientX;
+        lastTapY = e.clientY;
+      }
     }
   }
 
@@ -1309,8 +1685,8 @@ body{
     albumCount.textContent = filled + '/15';
     albumTip.textContent = '已用 ' + filled + ' / 15';
     document.getElementById('legendText').innerHTML = filled === 0
-      ? '拖动旋转 &nbsp;&middot;&nbsp; 滚轮缩放 &nbsp;&middot;&nbsp; 先去<b>照片菜单</b>放入照片，礼物才会藏起它们'
-      : '拖动旋转 &nbsp;&middot;&nbsp; 滚轮缩放 &nbsp;&middot;&nbsp; 点击<b>发光</b>的礼物拆照片';
+      ? '拖动旋转 &nbsp;&middot;&nbsp; 双击树身看它碎开 &nbsp;&middot;&nbsp; 先去<b>照片菜单</b>放入照片，礼物才会藏起它们'
+      : '拖动旋转 &nbsp;&middot;&nbsp; 双击树身看它碎开 &nbsp;&middot;&nbsp; 点击<b>发光</b>的礼物拆照片';
   }
 
   function compressAndStore(file, idx) {
@@ -1344,11 +1720,30 @@ body{
     if (fileInput.files && fileInput.files[0]) compressAndStore(fileInput.files[0], pendingSlot);
   });
 
-  document.getElementById('albumBtn').addEventListener('click', function () {
+  /* 菜单按钮：点一下开面板；点右上角 × 收起成小圆标 */
+  var albumBtn = document.getElementById('albumBtn');
+  document.getElementById('albumCollapse').addEventListener('click', function (e) {
+    e.stopPropagation();
+    panel.classList.remove('open');
+    albumBtn.classList.add('collapsed');
+  });
+  albumBtn.addEventListener('click', function () {
+    if (albumBtn.classList.contains('collapsed')) {
+      albumBtn.classList.remove('collapsed');
+      panel.classList.add('open');
+      return;
+    }
     panel.classList.toggle('open');
   });
   document.getElementById('panelClose').addEventListener('click', function () {
     panel.classList.remove('open');
+  });
+
+  /* 左下说明条：可叉掉（本次浏览内隐藏，刷新即恢复） */
+  var legendEl = document.getElementById('legend');
+  document.getElementById('legendX').addEventListener('click', function (e) {
+    e.stopPropagation();
+    legendEl.classList.add('hidden');
   });
   document.getElementById('clearAll').addEventListener('click', function () {
     for (var i = 0; i < 15; i++) { photos[i] = null; photoImgs[i] = null; }
@@ -1378,6 +1773,7 @@ body{
   buildSlots();
   refreshSlots();
   buildDecoGifts();
+  buildGroundGifts();
   buildPhotoGifts();
   buildMountains();
 
