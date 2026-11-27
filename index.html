@@ -282,6 +282,7 @@ body{
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var W = 0, H = 0, DPR = 1, cx = 0, cy = 0, treeH = 0, mobile = false;
+  var giftLayoutMobile = null;
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function easeOutCubic(k) { var p = 1 - k; return 1 - p * p * p; }
@@ -849,6 +850,13 @@ body{
       treeH = Math.min(H * 0.55, W * 0.42);
       cx = W * 0.5;
       cy = H * 0.565;
+    }
+    /* 手机 / 桌面用不同的礼物数量，切换布局时重建一次 */
+    if (giftLayoutMobile !== mobile) {
+      giftLayoutMobile = mobile;
+      buildDecoGifts();
+      buildGroundGifts();
+      buildPhotoGifts();
     }
     buildMountains();
     buildGroundDust();
@@ -1751,8 +1759,8 @@ body{
       dragDist += Math.abs(dx) + Math.abs(dy);
       if (dragDist > 10) cancelHold();
       /* 手机端加大灵敏度，手指划一小段就能转得动 */
-      var yawSens = mobile ? 0.0132 : 0.0070;
-      var pitchSens = mobile ? 0.0054 : 0.0032;
+      var yawSens = mobile ? 0.0150 : 0.0070;
+      var pitchSens = mobile ? 0.0060 : 0.0032;
       targetYaw += dx * yawSens;
       targetPitch = clamp(targetPitch + dy * pitchSens, -0.30, 0.34);
 
