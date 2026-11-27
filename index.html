@@ -96,6 +96,29 @@ body{
 .album-btn.collapsed .label,.album-btn.collapsed b,.album-btn.collapsed .collapse-x{display:none}
 .album-btn.collapsed .mark{display:block}
 
+/* ---------- 手势控制 / 摄像头预览 / 提示吐司 ---------- */
+.gest-btn{position:fixed;right:clamp(20px,3.4vw,44px);bottom:calc(clamp(20px,3.6vh,44px) + 54px);z-index:12;
+  display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:9px 13px;white-space:nowrap;
+  border:1px solid rgba(255,255,255,.15);border-radius:2px;background:rgba(10,18,34,.6);
+  backdrop-filter:blur(8px);color:rgba(244,247,255,.76);
+  font-family:"Noto Serif SC",serif;font-size:11.5px;letter-spacing:.14em;
+  transition:border-color .25s,color .25s,background .25s}
+.gest-btn:hover{border-color:rgba(255,196,107,.55);color:#ffe9c6}
+.gest-btn .dot{width:7px;height:7px;border-radius:50%;background:rgba(244,247,255,.3);flex:none;
+  transition:background .25s,box-shadow .25s}
+.gest-btn.on{color:#ffe9c6;border-color:rgba(255,196,107,.5);background:rgba(255,196,107,.10)}
+.gest-btn.on .dot{background:#7ce0b0;box-shadow:0 0 9px rgba(124,224,176,.9)}
+.cam-prev{position:fixed;right:clamp(20px,3.4vw,44px);bottom:calc(clamp(20px,3.6vh,44px) + 102px);z-index:12;
+  width:120px;height:90px;object-fit:cover;transform:scaleX(-1);display:none;border-radius:2px;
+  border:1px solid rgba(255,196,107,.32);background:#050a14;opacity:.85}
+.cam-prev.on{display:block}
+.toast{position:fixed;left:50%;bottom:22%;z-index:16;transform:translate(-50%,10px);
+  padding:7px 16px;border:1px solid rgba(255,196,107,.3);background:rgba(8,14,26,.62);
+  backdrop-filter:blur(6px);color:rgba(255,232,192,.94);
+  font-family:"Cormorant Garamond","Noto Serif SC",serif;font-size:13px;letter-spacing:.22em;
+  opacity:0;pointer-events:none;transition:opacity .3s ease,transform .3s ease}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
 /* ---------- 照片面板 ---------- */
 .panel{
   position:fixed;top:0;right:0;height:100%;width:min(400px,94vw);z-index:20;
@@ -168,6 +191,10 @@ body{
   .cd-cell{min-width:22px}
   .legend{left:18px;right:18px;bottom:82px;font-size:10.5px;letter-spacing:.1em}
   .album-btn{right:16px;bottom:16px;padding:10px 15px}
+  .gest-btn{right:16px;bottom:66px;padding:8px 12px;font-size:11px}
+  .cam-prev{right:16px;bottom:108px;width:96px;height:72px}
+  .legend{left:18px;right:18px;bottom:120px;font-size:10.5px;letter-spacing:.1em}
+  .toast{bottom:18%;font-size:12px;letter-spacing:.18em;padding:6px 13px}
   .slots{grid-template-columns:repeat(3,1fr)}
 }
 @media (prefers-reduced-motion:reduce){
@@ -205,7 +232,7 @@ body{
 </header>
 
 <p class="legend" id="legend">
-  <span id="legendText">拖动旋转 &nbsp;&middot;&nbsp; 滚轮缩放 &nbsp;&middot;&nbsp; 双击树身看它碎开 &nbsp;&middot;&nbsp; 点<b>发光</b>的礼物拆照片</span>
+  <span id="legendText">拖动旋转 &nbsp;&middot;&nbsp; 滚轮缩放 &nbsp;&middot;&nbsp; 长按树身碎开 / 再长按复原 &nbsp;&middot;&nbsp; 点<b>发光</b>的礼物拆照片</span>
   <span class="legend-x" id="legendX" role="button" tabindex="0" aria-label="关闭提示" title="关闭提示">&#10005;</span>
 </p>
 
@@ -215,6 +242,12 @@ body{
   <b id="albumCount">0/15</b>
   <span class="collapse-x" id="albumCollapse" role="button" tabindex="0" title="收起菜单" aria-label="收起菜单">&#10005;</span>
 </button>
+
+<button class="gest-btn" id="gestBtn" aria-label="开启摄像头手势控制">
+  <span class="dot" aria-hidden="true"></span><span id="gestLabel">手势控制</span>
+</button>
+<video class="cam-prev" id="camPrev" playsinline muted aria-hidden="true"></video>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <aside class="panel" id="albumPanel" aria-label="照片菜单">
   <div class="panel-head">
@@ -432,6 +465,7 @@ body{
             : roll < 0.97 ? [32, 116, 76]
             : [212, 168, 74];
     var isGround = mode === 'ground';
+    var ang0 = Math.atan2(z, x) + (Math.random() - 0.5) * 0.7;
     return {
       kind: 'g',
       x: x, y: y, z: z, s: size, col: col,
@@ -440,47 +474,53 @@ body{
       rotX: isGround ? 0 : (Math.random() - 0.5) * 0.8,
       spinY: isGround ? 0 : (Math.random() - 0.5) * 0.55,
       spinX: isGround ? 0 : (Math.random() - 0.5) * 0.3,
+      tumble: (Math.random() - 0.5) * 3.2,
       bob: Math.random() * Math.PI * 2,
       bobAmp: isGround ? 0 : 0.006 + Math.random() * 0.012,
       spawnDelay: Math.random() * 0.55,
       hasPhoto: !!hasPhoto,
       opened: false,
+      openAnim: 0,
       photoIdx: -1,
+      /* 破碎时每个礼物自己的飞散方向 / 距离 */
+      sdx: Math.cos(ang0), sdz: Math.sin(ang0),
+      sdy: 0.08 + Math.random() * 0.34,
+      sm: isGround ? (0.40 + Math.random() * 0.52) : (0.55 + Math.random() * 0.62),
       rz: 0, sx: 0, sy: 0, persp: 1, hitR: 0
     };
   }
 
   function buildDecoGifts() {
     decoGifts = [];
-    var count = mobile ? 20 : 36;
+    var count = mobile ? 13 : 19;
     for (var i = 0; i < count; i++) {
-      var rad = 0.345 + Math.random() * 0.29;
-      var th = Math.random() * Math.PI * 2;
-      var yy = (Math.random() - 0.50) * 1.02;
+      var yy = -0.42 + Math.random() * 0.84;
       var t = clamp(yy + 0.5, 0, 1);
-      var minR = radiusAt(t) + 0.10;
-      if (rad < minR) rad = minR + Math.random() * 0.09;
-      var sz = (0.015 + Math.random() * 0.026) * (mobile ? 0.84 : 1);
+      var rad = radiusAt(t) + 0.018 + Math.random() * 0.062;   /* 紧贴树身，绕树旋转 */
+      var th = Math.random() * Math.PI * 2;
+      var sz = (0.012 + Math.random() * 0.019) * (mobile ? 0.86 : 1);
       decoGifts.push(makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), sz, false, 'orbit'));
     }
   }
 
-  /* 堆在树脚下的礼物：贴地、不漂浮、不自转 */
+  /* 堆在树脚下的礼物：贴地、不漂浮、不自转；数量是原来的近三倍，个头更小 */
   function buildGroundGifts() {
     groundGifts = [];
-    var n = mobile ? 8 : 12;
+    var n = mobile ? 24 : 36;
     for (var i = 0; i < n; i++) {
-      var th = (i / n) * Math.PI * 2 + 0.35 + (Math.random() - 0.5) * 0.20;
-      var rad = 0.265 + Math.random() * 0.19;
-      var s = (0.026 + Math.random() * 0.020) * (mobile ? 0.86 : 1);
+      var outer = (i % 9 === 0 || i % 9 === 4);
+      var ringR = outer ? (0.30 + Math.random() * 0.14) : (0.175 + Math.random() * 0.10);
+      var th = (i / n) * Math.PI * 2 + (outer ? 0.42 : 0.13) + (Math.random() - 0.5) * 0.30;
+      var s = (0.0135 + Math.random() * 0.0165) * (mobile ? 0.94 : 1);
       var cxr = Math.cos(th), sxr = Math.sin(th);
-      var g = makeGift(rad * cxr, -0.5 + s, rad * sxr, s, false, 'ground');
+      var g = makeGift(ringR * cxr, -0.5 + s, ringR * sxr, s, false, 'ground');
       g.rotY = Math.floor(Math.random() * 4) * (Math.PI / 2) + 0.12;
       groundGifts.push(g);
 
-      if (i % 3 === 0) {
-        var s2 = s * 0.72;
-        var g2 = makeGift(rad * cxr - 0.012, -0.5 + 2 * s + s2, rad * sxr + 0.010, s2, false, 'ground');
+      if (i % 4 === 1) {
+        var s2 = s * 0.74;
+        var g2 = makeGift(ringR * cxr - 0.010, -0.5 + 2 * s + s2 * 0.92,
+                          ringR * sxr + 0.009, s2, false, 'ground');
         g2.rotY = g.rotY + 0.46;
         groundGifts.push(g2);
       }
@@ -495,9 +535,9 @@ body{
       var idx = filled[k];
       var slot = k % 9;
       var th = (k / Math.max(1, filled.length)) * Math.PI * 2 + 0.5;
-      var rad = 0.30 + (k % 3) * 0.055;
-      var yy = 0.40 - (slot % 5) * 0.20 + (slot > 4 ? 0.06 : 0);
-      var g = makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), 0.036 + (k % 3) * 0.005, true, 'orbit');
+      var yy = 0.38 - (slot % 5) * 0.19 + (slot > 4 ? 0.06 : 0);
+      var rad = radiusAt(clamp(yy + 0.5, 0, 1)) + 0.042 + (k % 3) * 0.022;
+      var g = makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), 0.030 + (k % 3) * 0.004, true, 'orbit');
       g.photoIdx = idx;
       g.bobAmp = 0.010 + Math.random() * 0.010;
       photoGifts.push(g);
@@ -712,9 +752,82 @@ body{
 
   var shards = [];
 
+  /* ================= 地面雪花粒子（一整片会发光的雪地） ================= */
+  var groundDust = [];
+  var dustTmp = { sx: 0, sy: 0, rz: 0, p: 1 };
+
+  function buildGroundDust() {
+    groundDust.length = 0;
+    var n = mobile ? 2200 : 4600;
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var rr = 0.26 + Math.pow(Math.random(), 0.58) * 3.05;
+      groundDust.push({
+        x: Math.cos(a) * rr,
+        z: Math.sin(a) * rr,
+        y: -0.497 + Math.random() * 0.045,
+        s: 0.7 + Math.random() * 2.0,
+        ph: Math.random() * Math.PI * 2,
+        tw: 0.45 + Math.random() * 1.9,
+        warm: Math.random() < 0.72,
+        sx: 0, sy: 0, p: 1, on: false
+      });
+    }
+  }
+
+  function drawGroundDust(t, env) {
+    var i, d;
+    for (i = 0; i < groundDust.length; i++) {
+      d = groundDust[i];
+      proj(d.x, d.y + env * 0.22, d.z, dustTmp);
+      d.p = dustTmp.p;
+      d.sx = dustTmp.sx;
+      d.sy = dustTmp.sy;
+      d.on = d.p < 6.5 && d.sx > -60 && d.sx < W + 60 && d.sy > -80 && d.sy < H + 80;
+    }
+
+    ctx.globalCompositeOperation = 'lighter';
+
+    /* 远：冷白细沙，铺成一整片会闪的雪地 */
+    ctx.fillStyle = 'rgba(206,226,255,1)';
+    for (i = 0; i < groundDust.length; i++) {
+      d = groundDust[i];
+      if (!d.on || d.p >= 1.12) continue;
+      var aFar = (0.20 + 0.42 * (0.5 + 0.5 * Math.sin(t * d.tw + d.ph))) * clamp(1.55 - d.p * 0.55, 0, 1);
+      ctx.globalAlpha = aFar;
+      var szF = Math.max(1.0, d.s * 0.85 * clamp(d.p, 0.45, 1.5));
+      ctx.fillRect(d.sx, d.sy, szF, szF);
+    }
+
+    /* 近：暖金雪屑，越靠前越大越亮 */
+    ctx.fillStyle = 'rgba(255,236,200,1)';
+    for (i = 0; i < groundDust.length; i++) {
+      d = groundDust[i];
+      if (!d.on || d.p < 1.12) continue;
+      var aNear = (0.34 + 0.55 * (0.5 + 0.5 * Math.sin(t * d.tw * 1.35 + d.ph))) * clamp(2.9 / d.p, 0.18, 1);
+      ctx.globalAlpha = aNear;
+      var szN = clamp(d.s * 1.05 * clamp(d.p, 0.8, 2.1), 1.1, 4.2);
+      if (d.s > 1.9 && d.p > 1.7) {
+        ctx.drawImage(SPR.snow, d.sx - szN * 1.8, d.sy - szN * 1.8, szN * 3.6, szN * 3.6);
+      } else if (szN > 2.0) {
+        ctx.drawImage(SPR.snow, d.sx - szN * 1.2, d.sy - szN * 1.2, szN * 2.4, szN * 2.4);
+      } else {
+        ctx.fillRect(d.sx, d.sy, szN, szN);
+      }
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /* ================= 破碎状态（长按触发 / 再长按恢复） ================= */
+  var shatter = { level: 0, target: 0, on: false, holdT: 0 };
+  var shock = { t: -1 };
+
   /* ================= 相机 ================= */
-  var cam = { yaw: 0.55, pitch: 0.04, dist: 2.62, sinY: 0, cosY: 1, sinP: 0, cosP: 1 };
+  var cam = { yaw: 0.55, pitch: 0.04, dist: 2.62, effDist: 2.62, sinY: 0, cosY: 1, sinP: 0, cosP: 1 };
   var targetYaw = 0.55, targetPitch = 0.04, targetDist = 2.62, autoSpin = 0.10;
+  var spinYawVel = 0;   /* 松手后的惯性角速度（rad/s） */
   var time = 0, intro = 0, last = 0, dt = 0.016;
 
   function resize() {
@@ -729,15 +842,16 @@ body{
 
     mobile = W < 820;
     if (mobile) {
-      treeH = Math.min(H * 0.58, W * 0.76);
+      treeH = Math.min(H * 0.50, W * 0.70);
       cx = W * 0.5;
-      cy = H * 0.60;
+      cy = H * 0.575;
     } else {
-      treeH = Math.min(H * 0.62, W * 0.46);
-      cx = W * 0.63;
-      cy = H * 0.52;
+      treeH = Math.min(H * 0.55, W * 0.42);
+      cx = W * 0.5;
+      cy = H * 0.565;
     }
     buildMountains();
+    buildGroundDust();
     updateCamMatrix();
     renderFrame();
   }
@@ -745,6 +859,8 @@ body{
   function updateCamMatrix() {
     cam.sinY = Math.sin(cam.yaw); cam.cosY = Math.cos(cam.yaw);
     cam.sinP = Math.sin(cam.pitch); cam.cosP = Math.cos(cam.pitch);
+    /* 破碎时相机后撤，让碎片铺开的范围更宏大 */
+    cam.effDist = cam.dist + shatter.level * 0.30;
   }
 
   function proj(x, y, z, out) {
@@ -752,7 +868,7 @@ body{
     var rz = x * cam.sinY + z * cam.cosY;
     var ry = y * cam.cosP - rz * cam.sinP;
     var rz2 = y * cam.sinP + rz * cam.cosP;
-    var p = cam.dist / (cam.dist - rz2);
+    var p = cam.effDist / (cam.effDist - rz2);
     out.sx = cx + rx * treeH * p;
     out.sy = cy - ry * treeH * p;
     out.rz = rz2;
@@ -933,23 +1049,23 @@ body{
     ctx.beginPath();
     for (var i = 0; i <= steps; i++) {
       var t1 = 1 - i / steps;
-      var r1 = radiusAt(t1) * treeH * 0.95 * grow * (1 + bodyJitA[i % 92]);
+      var r1 = radiusAt(t1) * treeH * 0.88 * grow * (1 + bodyJitA[i % 92] * 0.6);
       var y1 = cy - (t1 - 0.5) * treeH + bodyJitB[i % 92] * 0.4 * treeH * 0.05;
       if (i === 0) ctx.moveTo(cx + r1 * 0.03, y1);
       else ctx.lineTo(cx + r1, y1);
     }
     for (var j = 0; j <= steps; j++) {
       var t2 = j / steps;
-      var r2 = radiusAt(t2) * treeH * 0.95 * grow * (1 + bodyJitA[(j + 37) % 92]);
+      var r2 = radiusAt(t2) * treeH * 0.88 * grow * (1 + bodyJitA[(j + 37) % 92] * 0.6);
       ctx.lineTo(cx - r2, cy - (t2 - 0.5) * treeH + bodyJitB[(j + 37) % 92] * 0.4 * treeH * 0.05);
     }
     ctx.closePath();
 
     var bg = ctx.createLinearGradient(cx - treeH * 0.42, topY, cx + treeH * 0.30, botY);
-    bg.addColorStop(0, 'rgba(28,66,48,0.52)');
-    bg.addColorStop(0.38, 'rgba(12,34,26,0.60)');
-    bg.addColorStop(0.76, 'rgba(5,17,14,0.70)');
-    bg.addColorStop(1, 'rgba(3,10,8,0.76)');
+    bg.addColorStop(0, 'rgba(38,86,62,0.40)');
+    bg.addColorStop(0.38, 'rgba(20,54,40,0.46)');
+    bg.addColorStop(0.76, 'rgba(10,32,24,0.52)');
+    bg.addColorStop(1, 'rgba(5,16,12,0.58)');
     ctx.fillStyle = bg;
     ctx.fill();
 
@@ -977,12 +1093,12 @@ body{
     ctx.restore();
     ctx.save();
     ctx.globalAlpha = clamp(1 - env * 0.55, 0.2, 1);
-    var bRx = radiusAt(0.02) * treeH * 0.95 * grow;
-    var bRy = bRx * 0.20;
+    var bRx = radiusAt(0.02) * treeH * 0.92 * grow;
+    var bRy = bRx * 0.17;
     var eg = ctx.createLinearGradient(0, botY - bRy, 0, botY + bRy);
-    eg.addColorStop(0, 'rgba(10,30,23,0.55)');
-    eg.addColorStop(0.5, 'rgba(5,16,13,0.68)');
-    eg.addColorStop(1, 'rgba(3,9,7,0.42)');
+    eg.addColorStop(0, 'rgba(10,30,23,0.30)');
+    eg.addColorStop(0.5, 'rgba(6,18,14,0.36)');
+    eg.addColorStop(1, 'rgba(3,9,7,0)');
     ctx.fillStyle = eg;
     ctx.beginPath();
     ctx.ellipse(cx, botY, bRx, bRy, 0, 0, Math.PI * 2);
@@ -1041,23 +1157,39 @@ body{
     return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
   }
 
-  /* 整树破碎 / 重组 */
-  var shatter = { t: -1, dur: 2.6 };
+  /* 整树破碎 / 重组：长按破碎，再长按恢复，破碎状态会一直保持 */
   function shatterEnv() {
-    if (shatter.t < 0) return 0;
-    var p = shatter.t / shatter.dur;
-    if (p >= 1) { shatter.t = -1; return 0; }
-    if (p < 0.32) return easeOutCubic(p / 0.32);
-    return 1 - easeInOutCubic((p - 0.32) / 0.68);
+    return shatter.level;
   }
-  function triggerShatter() {
-    if (shatter.t >= 0) return;
-    shatter.t = 0;
-    for (var i = 0; i < 26; i++) {
-      spawnShards(cx + (Math.random() - 0.5) * treeH * 0.5,
-                  cy + (Math.random() - 0.5) * treeH * 0.4,
-                  ['rgba(255,214,150,1)', 'rgba(150,230,190,1)', 'rgba(255,255,255,1)'][i % 3], 6);
+
+  function fireBurst() {
+    shock.t = 0;
+    /* 起爆火花：沿整棵树的范围大量四散，做出"炸开"的瞬间 */
+    for (var i = 0; i < 60; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var rr = 0.15 + Math.random() * 0.85;
+      spawnShards(cx + Math.cos(a) * treeH * 0.34 * rr,
+                  cy - treeH * 0.18 + Math.sin(a) * treeH * 0.44 * rr,
+                  ['rgba(255,214,150,1)', 'rgba(150,230,190,1)',
+                   'rgba(255,255,255,1)', 'rgba(190,225,255,1)'][i % 4],
+                  5 + Math.floor(Math.random() * 4));
     }
+    /* 礼物也跟着崩开一圈碎片 */
+    for (var g = 0; g < allGifts.length; g++) {
+      var gg = allGifts[g];
+      if (gg.opened || gg.grow < 0.5) continue;
+      spawnShards(gg.sx + (Math.random() - 0.5) * gg.hitR,
+                  gg.sy + (Math.random() - 0.5) * gg.hitR * 0.8,
+                  shadeRGB(gg.col, 0.95), 3);
+    }
+  }
+
+  function toggleShatter(force) {
+    var next = (typeof force === 'boolean') ? force : !shatter.on;
+    if (next === shatter.on) return;
+    shatter.on = next;
+    shatter.target = next ? 1 : 0;
+    if (next) fireBurst();
   }
 
   function drawTreeAndGifts(t) {
@@ -1070,12 +1202,12 @@ body{
     for (var i = 0; i < needles.length; i++) {
       var n = needles[i];
       if (env > 0) {
-        var sp = env * (0.40 + n.sr * 0.80);
-        var ang = env * (0.55 + n.sr * 0.45) * (n.sd > Math.PI ? -1 : 1);
+        var sp = env * (1.45 + n.sr * 2.65);
+        var ang = env * (0.85 + n.sr * 0.65) * (n.sd > Math.PI ? -1 : 1);
         var ca = Math.cos(ang), sa = Math.sin(ang);
-        var rx0 = (n.x * ca - n.z * sa) * (1 + sp) + Math.cos(n.sd) * env * 0.10 * n.sr;
-        var rz0 = (n.x * sa + n.z * ca) * (1 + sp) + Math.sin(n.sd) * env * 0.10 * n.sr;
-        var ry0 = n.y + Math.sin(n.sd) * env * 0.22 * n.sr;
+        var rx0 = (n.x * ca - n.z * sa) * (1 + sp) + Math.cos(n.sd) * env * 0.42 * n.sr;
+        var rz0 = (n.x * sa + n.z * ca) * (1 + sp) + Math.sin(n.sd) * env * 0.42 * n.sr;
+        var ry0 = n.y + Math.sin(n.sd) * env * 0.86 * n.sr + env * 0.10 * (n.sr - 0.5);
         proj(rx0, ry0, rz0, n);
       } else {
         proj(n.x, n.y, n.z, n);
@@ -1086,10 +1218,10 @@ body{
     for (var o = 0; o < ornaments.length; o++) {
       var orn = ornaments[o];
       if (env > 0) {
-        var sp2 = env * (0.30 + orn.sr * 0.55);
-        proj(orn.x * (1 + sp2) + Math.cos(orn.sd) * env * 0.08,
-             orn.y + Math.sin(orn.sd) * env * 0.18,
-             orn.z * (1 + sp2) + Math.sin(orn.sd) * env * 0.08, orn);
+        var sp2 = env * (1.15 + orn.sr * 1.85);
+        proj(orn.x * (1 + sp2) + Math.cos(orn.sd) * env * 0.32,
+             orn.y + Math.sin(orn.sd) * env * 0.62,
+             orn.z * (1 + sp2) + Math.sin(orn.sd) * env * 0.32, orn);
       } else {
         proj(orn.x, orn.y, orn.z, orn);
       }
@@ -1099,8 +1231,8 @@ body{
     for (var b = 0; b < bulbs.length; b++) {
       var bl = bulbs[b];
       if (env > 0) {
-        var sp3 = env * 0.55;
-        proj(bl.x * (1 + sp3), bl.y + Math.sin(bl.phase) * env * 0.16, bl.z * (1 + sp3), bl);
+        var sp3 = env * (1.30 + Math.sin(bl.phase) * 0.30);
+        proj(bl.x * (1 + sp3), bl.y + Math.sin(bl.phase) * env * 0.55, bl.z * (1 + sp3), bl);
       } else {
         proj(bl.x, bl.y, bl.z, bl);
       }
@@ -1109,13 +1241,20 @@ body{
     }
     for (var g = 0; g < allGifts.length; g++) {
       var gift = allGifts[g];
-      if (gift.opened) continue;
+      if (gift.opened && gift.openAnim > 0.52) continue;
       var spawn = clamp((intro * 3.1 - gift.spawnDelay) / 1.0, 0, 1);
       var k = easeOutCubic(spawn);
-      var gy = gift.y + Math.sin(t * 0.75 + gift.bob) * gift.bobAmp;
-      if (gift.ground && env > 0) gy += env * 0.10;
-      proj(gift.x * k, gy * k, gift.z * k, gift);
+      var gy = gift.y * k + Math.sin(t * 0.75 + gift.bob) * gift.bobAmp;
+      var gx = gift.x * k, gz = gift.z * k;
+      if (env > 0) {
+        var sm = env * gift.sm;
+        gx += gift.sdx * sm;
+        gz += gift.sdz * sm;
+        gy += gift.sdy * sm + (gift.ground ? env * 0.08 : 0);
+      }
+      proj(gx, gy, gz, gift);
       gift.grow = 0.42 + 0.58 * k;
+      if (gift.opened) gift.grow *= 1 + gift.openAnim * 1.5;
       gift.hitR = Math.max(20, gift.s * gift.grow * treeH * gift.persp * 1.55);
       renderRefs.push(gift);
     }
@@ -1139,7 +1278,7 @@ body{
       if (it.kind === 'n') {
         if (it.reveal <= 0) continue;
         var depth = 0.28 + 0.72 * (0.5 + it.rz / (2 * R));
-        var size = it.size * treeH * it.persp * 2.30;
+        var size = it.size * treeH * it.persp * 2.56;
         var shellA = 0.40 + 0.60 * clamp(it.radRel, 0, 1);
         ctx.globalAlpha = clamp(depth, 0, 1) * it.reveal * 0.74 * it.alpha * shellA;
         ctx.drawImage(it.spr, it.sx - size / 2, it.sy - size / 2, size, size);
@@ -1200,9 +1339,9 @@ body{
     return { x: ax + (bx - ax) * v, y: ay + (by - ay) * v };
   }
 
-  function ribbonBand(p, u0, u1, color) {
+  function ribbonBand(p, u0, u1, color, alpha) {
     var q = [bilinear(p, u0, 0), bilinear(p, u1, 0), bilinear(p, u1, 1), bilinear(p, u0, 1)];
-    ctx.globalAlpha = 0.92;
+    ctx.globalAlpha = (alpha === undefined ? 0.92 : alpha);
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.moveTo(q[0].x, q[0].y);
@@ -1214,6 +1353,8 @@ body{
   }
 
   function drawGift(g, t) {
+    var openK = g.opened ? clamp(g.openAnim / 0.52, 0, 1) : 0;
+    var ga = 1 - openK;              /* 开盒时盒子淡出 */
     var s = g.s * g.grow;
     var cyaw = Math.cos(g.rotY), syaw = Math.sin(g.rotY);
     var cpit = Math.cos(g.rotX), spit = Math.sin(g.rotX);
@@ -1247,7 +1388,7 @@ body{
     }
 
     /* 高光提醒：藏照片的礼物 */
-    if (g.hasPhoto) {
+    if (g.hasPhoto && !g.opened) {
       var halo = s * treeH * g.persp * 4.2;
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.34 + 0.30 * Math.sin(t * 2.2 + g.bob);
@@ -1272,18 +1413,18 @@ body{
       var fi = order[oi].f;
       var face = FACES[fi];
       var pts = [tmpV[face.idx[0]], tmpV[face.idx[1]], tmpV[face.idx[2]], tmpV[face.idx[3]]];
-      fillQuad(pts, shadeRGB(g.col, face.sh), 0.96 * depth);
+      fillQuad(pts, shadeRGB(g.col, face.sh), 0.96 * depth * ga);
 
       if (face.ribbon === 2) {
-        ribbonBand(pts, 0.44, 0.56, ribbonCol);
-        ribbonBand([pts[0], pts[3], pts[2], pts[1]], 0.44, 0.56, ribbonCol);
+        ribbonBand(pts, 0.44, 0.56, ribbonCol, 0.92 * ga);
+        ribbonBand([pts[0], pts[3], pts[2], pts[1]], 0.44, 0.56, ribbonCol, 0.92 * ga);
       } else if (face.ribbon === 1) {
-        ribbonBand(pts, 0.44, 0.56, ribbonCol);
+        ribbonBand(pts, 0.44, 0.56, ribbonCol, 0.92 * ga);
       }
     }
 
     /* 可拆提示环 */
-    if (g.hasPhoto) {
+    if (g.hasPhoto && !g.opened) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = 'rgba(255,214,150,' + (0.45 + 0.30 * Math.sin(t * 2.2 + g.bob)) + ')';
       ctx.lineWidth = 1.4;
@@ -1324,6 +1465,23 @@ body{
       ctx.fillText('照片', 0, 1);
       ctx.restore();
     }
+
+    /* 开盒瞬间：光从盒子里涌出来，盒身淡出 */
+    if (openK > 0 && openK < 1) {
+      var rr = g.s * treeH * g.persp * (1.0 + openK * 3.6);
+      var lift = openK * g.s * treeH * g.persp * 4.0;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = (1 - openK) * 0.7;
+      ctx.strokeStyle = 'rgba(255,240,206,0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(g.sx, g.sy, rr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = (1 - openK) * 0.85;
+      ctx.drawImage(SPR.gold, g.sx - rr * 0.95, g.sy - lift - rr * 0.95, rr * 1.9, rr * 1.9);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
   }
 
   /* ================= 树顶星 ================= */
@@ -1342,10 +1500,10 @@ body{
   function drawStar(t) {
     if (intro < 0.34) return;
     var appear = clamp((intro - 0.34) / 0.24, 0, 1);
-    var py = 0.548, pz = 0;
+    var py = 0.548 + shatter.level * 0.46, pz = 0;
     var ry = py * cam.cosP - pz * cam.sinP;
     var rz2 = py * cam.sinP + pz * cam.cosP;
-    var p = cam.dist / (cam.dist - rz2);
+    var p = cam.effDist / (cam.effDist - rz2);
     var sx = cx, sy = cy - ry * treeH * p;
     var base = 0.058 * treeH * p * (1 + 0.035 * Math.sin(t * 1.8));
     var pulse = 0.82 + 0.18 * Math.sin(t * 2.2);
@@ -1417,6 +1575,7 @@ body{
     drawAurora(time);
     drawMountains();
     drawGround();
+    drawGroundDust(time, shatter.level);
 
     ctx.globalCompositeOperation = 'lighter';
     drawSnow(true);
@@ -1431,6 +1590,45 @@ body{
     ctx.globalAlpha = 1;
 
     drawShards(dt);
+
+    /* 破碎瞬间的地面冲击波 */
+    if (shock.t >= 0) {
+      shock.t += dt;
+      var sk = shock.t / 1.1;
+      if (sk >= 1) {
+        shock.t = -1;
+      } else {
+        var kr = 0.35 + easeOutCubic(sk) * 2.4;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.save();
+        ctx.translate(cx, cy + treeH * 0.5);
+        ctx.scale(1, 0.26);
+        ctx.globalAlpha = (1 - sk) * 0.55;
+        ctx.strokeStyle = 'rgba(255,226,178,' + (1 - sk) * 0.8 + ')';
+        ctx.lineWidth = 3 * (1 - sk) + 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, treeH * kr, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    /* 长按进度环 */
+    if (holdStart) {
+      var hp = clamp((performance.now() - holdStart) / HOLD_MS, 0, 1);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(255,214,150,' + (0.30 + 0.45 * hp) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(holdX, holdY, 24, -Math.PI / 2, -Math.PI / 2 + hp * Math.PI * 2);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
+
+    drawGestureCursor();
   }
 
   /* ================= 主循环 ================= */
@@ -1442,14 +1640,27 @@ body{
 
     for (var i = 0; i < allGifts.length; i++) {
       var g = allGifts[i];
-      g.rotY += g.spinY * dt;
+      g.rotY += (g.spinY + shatter.level * g.tumble) * dt;
       g.rotX += g.spinX * dt;
+      if (g.opened && g.openAnim < 1) g.openAnim += dt;
     }
 
-    if (shatter.t >= 0) shatter.t += dt;
+    /* 破碎 / 复原的平滑过渡：炸开快、收回慢 */
+    if (shatter.level !== shatter.target) {
+      var rate = shatter.target > shatter.level ? 7.0 : 4.2;
+      shatter.level += (shatter.target - shatter.level) * Math.min(1, dt * rate);
+      if (Math.abs(shatter.target - shatter.level) < 0.004) shatter.level = shatter.target;
+    }
+
+    /* 松手惯性：继续保持角速度并缓慢衰减 */
+    if (spinYawVel !== 0) {
+      targetYaw += spinYawVel * dt;
+      spinYawVel *= Math.pow(0.18, dt);
+      if (Math.abs(spinYawVel) < 0.015) spinYawVel = 0;
+    }
 
     if (!pointerDown) targetYaw += autoSpin * dt;
-    cam.yaw += (targetYaw - cam.yaw) * Math.min(1, dt * 6);
+    cam.yaw += (targetYaw - cam.yaw) * Math.min(1, dt * (spinYawVel !== 0 ? 8.5 : 6));
     cam.pitch += (targetPitch - cam.pitch) * Math.min(1, dt * 6);
     cam.dist += (targetDist - cam.dist) * Math.min(1, dt * 5);
 
@@ -1463,9 +1674,11 @@ body{
   var pointers = {};
   var pointerDown = false;
   var dragStartX = 0, dragStartY = 0, lastX = 0, lastY = 0, dragDist = 0;
-  var lastTapAt = 0, lastTapX = 0, lastTapY = 0;
+  var yawVel = 0, lastMoveT = 0;
+  var holdTimer = 0, holdStart = 0, holdFired = false, holdX = 0, holdY = 0;
   var pinchStart = 0, pinchDist0 = 0;
   var hoverGift = null;
+  var HOLD_MS = 520;
 
   function giftAt(x, y) {
     var best = null, bestD = 1e9;
@@ -1479,19 +1692,45 @@ body{
     return best;
   }
 
+  function cancelHold() {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+    holdStart = 0;
+  }
+
+  function startHold(x, y) {
+    cancelHold();
+    holdFired = false;
+    holdX = x; holdY = y;
+    holdStart = performance.now();
+    holdTimer = setTimeout(function () {
+      holdTimer = 0;
+      holdStart = 0;
+      holdFired = true;
+      /* 长按：破碎 → 再长按：复原 */
+      toggleShatter();
+      showToast(shatter.on ? '破碎' : '复原');
+    }, HOLD_MS);
+  }
+
   function onPointerDown(e) {
     pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
     var keys = Object.keys(pointers);
     pointerDown = true;
+    spinYawVel = 0;
+    yawVel = 0;
+    lastMoveT = performance.now();
     if (keys.length >= 2) {
       var a = pointers[keys[0]], b = pointers[keys[1]];
       pinchStart = Math.hypot(a.x - b.x, a.y - b.y);
       pinchDist0 = targetDist;
+      cancelHold();
+    } else if (!photoOpen) {
+      /* 按在树上（不在照片礼物上）→ 进入长按判定 */
+      if (!giftAt(e.clientX, e.clientY)) startHold(e.clientX, e.clientY);
     }
     dragStartX = lastX = e.clientX;
     dragStartY = lastY = e.clientY;
     dragDist = 0;
-    if (photoOpen) return;
   }
 
   function onPointerMove(e) {
@@ -1510,11 +1749,19 @@ body{
       var dy = e.clientY - lastY;
       lastX = e.clientX; lastY = e.clientY;
       dragDist += Math.abs(dx) + Math.abs(dy);
+      if (dragDist > 10) cancelHold();
       /* 手机端加大灵敏度，手指划一小段就能转得动 */
       var yawSens = mobile ? 0.0132 : 0.0070;
       var pitchSens = mobile ? 0.0054 : 0.0032;
       targetYaw += dx * yawSens;
       targetPitch = clamp(targetPitch + dy * pitchSens, -0.30, 0.34);
+
+      /* 记录角速度，松手后用它做惯性减速 */
+      var nowMs = performance.now();
+      var gap = Math.max(8, nowMs - lastMoveT);
+      var v = (dx * yawSens) / (gap / 1000);
+      yawVel = yawVel * 0.60 + v * 0.40;
+      lastMoveT = nowMs;
     } else {
       var hit = giftAt(e.clientX, e.clientY);
       if (hit !== hoverGift) {
@@ -1526,29 +1773,27 @@ body{
 
   function onPointerUp(e) {
     var wasDown = pointerDown;
+    var wasHold = holdFired;
+    cancelHold();
     delete pointers[e.pointerId];
     if (Object.keys(pointers).length < 2) pinchStart = 0;
     if (Object.keys(pointers).length === 0) pointerDown = false;
 
-    if (wasDown && dragDist < 8 && !photoOpen) {
+    if (wasDown && !wasHold && dragDist < 8 && !photoOpen) {
       var hit = giftAt(e.clientX, e.clientY);
       if (hit) {
+        spinYawVel = 0;
         openPhoto(hit);
-        lastTapAt = 0;
+        holdFired = false;
         return;
       }
-      /* 双击 / 双指轻点树身：整树破碎 */
-      var nowMs = performance.now();
-      if (nowMs - lastTapAt < 340 &&
-          Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 46) {
-        triggerShatter();
-        lastTapAt = 0;
-      } else {
-        lastTapAt = nowMs;
-        lastTapX = e.clientX;
-        lastTapY = e.clientY;
-      }
     }
+
+    /* 快速滑动后带惯性缓慢停下 */
+    if (!wasHold && dragDist >= 8 && performance.now() - lastMoveT < 200) {
+      spinYawVel = clamp(yawVel, -4.6, 4.6);
+    }
+    holdFired = false;
   }
 
   function onWheel(e) {
@@ -1564,42 +1809,67 @@ body{
   var pcard = document.getElementById('pcard');
   var pimg = document.getElementById('pimg');
   var pcapNo = document.getElementById('pcapNo');
+  var cardTimer = 0, pendingPhoto = null;
+  var openSrcX = 0, openSrcY = 0;
 
+  function showToast(txt) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = txt;
+    el.classList.add('on');
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.remove('on'); }, 1300);
+  }
+
+  /* 先让礼盒真的"打开"（盒身放大淡出 + 光涌出来），照片随后才飞出来 */
   function openPhoto(g) {
     if (!photos[g.photoIdx]) return;
+    if (photoOpen) return;
     photoOpen = true;
-    photoOpenAt = performance.now();
+    pendingPhoto = g;
+    openSrcX = g.sx; openSrcY = g.sy;
+
+    g.opened = true;
+    g.openAnim = 0;
+    spawnShards(g.sx, g.sy - g.hitR * 0.25, shadeRGB(g.col, 0.92), 18);
+    spawnShards(g.sx, g.sy - g.hitR * 0.45, '#ffe3ae', 16);
+    spawnShards(g.sx, g.sy - g.hitR * 0.20, '#fff6e2', 8);
+
+    if (cardTimer) clearTimeout(cardTimer);
+    cardTimer = setTimeout(function () { cardTimer = 0; showCard(); }, 300);
+  }
+
+  function showCard() {
+    var g = pendingPhoto;
+    if (!photoOpen || !g) return;
     pimg.src = photos[g.photoIdx];
     pcapNo.textContent = 'No.' + String(g.photoIdx + 1).padStart(2, '0');
     pview.classList.add('on');
+    photoOpenAt = performance.now();
 
-    var ox = g.sx - window.innerWidth / 2;
-    var oy = g.sy - window.innerHeight / 2;
+    var ox = openSrcX - window.innerWidth / 2;
+    var oy = openSrcY - window.innerHeight / 2;
     pcard.style.transition = 'none';
-    pcard.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(.42) rotate(-8deg)';
-    pcard.style.opacity = '0.2';
+    pcard.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(.40) rotate(-9deg)';
+    pcard.style.opacity = '0.15';
     pview.style.opacity = '0';
 
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
-        pcard.style.transition = 'transform .52s cubic-bezier(.19,.9,.28,1), opacity .3s';
+        pcard.style.transition = 'transform .56s cubic-bezier(.19,.9,.28,1), opacity .32s';
         pcard.style.transform = 'translate(0px,0px) scale(1) rotate(-1.2deg)';
         pcard.style.opacity = '1';
-        pview.style.transition = 'opacity .32s';
+        pview.style.transition = 'opacity .30s';
         pview.style.opacity = '1';
       });
     });
-
-    spawnShards(g.sx, g.sy, shadeRGB(g.col, 0.85), 14);
-    spawnShards(g.sx, g.sy, '#f6d192', 8);
-
-    /* 拆开的礼物暂时收起，关掉照片后重新出现 */
-    g.opened = true;
   }
 
   function closePhoto() {
     if (!photoOpen) return;
     photoOpen = false;
+    if (cardTimer) { clearTimeout(cardTimer); cardTimer = 0; }
+    pendingPhoto = null;
     pcard.style.transition = 'transform .38s ease-in, opacity .3s';
     pcard.style.transform = 'translate(0px,30px) scale(.86)';
     pcard.style.opacity = '0';
@@ -1609,7 +1879,10 @@ body{
       pview.classList.remove('on');
       pview.style.opacity = '';
       pcard.style.opacity = '';
-      for (var i = 0; i < photoGifts.length; i++) photoGifts[i].opened = false;
+      for (var i = 0; i < photoGifts.length; i++) {
+        photoGifts[i].opened = false;
+        photoGifts[i].openAnim = 0;
+      }
     }, 340);
   }
 
@@ -1685,8 +1958,8 @@ body{
     albumCount.textContent = filled + '/15';
     albumTip.textContent = '已用 ' + filled + ' / 15';
     document.getElementById('legendText').innerHTML = filled === 0
-      ? '拖动旋转 &nbsp;&middot;&nbsp; 双击树身看它碎开 &nbsp;&middot;&nbsp; 先去<b>照片菜单</b>放入照片，礼物才会藏起它们'
-      : '拖动旋转 &nbsp;&middot;&nbsp; 双击树身看它碎开 &nbsp;&middot;&nbsp; 点击<b>发光</b>的礼物拆照片';
+      ? '拖动旋转 &nbsp;&middot;&nbsp; 长按树身碎开 / 再长按复原 &nbsp;&middot;&nbsp; 先去<b>照片菜单</b>放入照片，礼物才会藏起它们'
+      : '拖动旋转 &nbsp;&middot;&nbsp; 长按树身碎开 / 再长按复原 &nbsp;&middot;&nbsp; 点击<b>发光</b>的礼物拆照片';
   }
 
   function compressAndStore(file, idx) {
@@ -1750,6 +2023,246 @@ body{
     savePhotos();
     refreshSlots();
     buildPhotoGifts();
+  });
+
+  /* ================= 摄像头手势 ================= */
+  var GEST = {
+    on: false, loading: false, ready: false,
+    hands: null, stream: null, loopTimer: 0,
+    px: 0, py: 0, tx: 0, ty: 0, seen: false,
+    cursorOn: false, pinch: false,
+    palmX: null, openT: 0, fistT: 0, lockUntil: 0
+  };
+
+  var HANDS_VER = '0.4.1675469240';
+  var HANDS_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@' + HANDS_VER + '/';
+
+  function loadScriptOnce(src, id) {
+    return new Promise(function (resolve, reject) {
+      if (id && document.getElementById(id)) { resolve(); return; }
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      if (id) s.id = id;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('script load')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function setGestLabel(txt) {
+    var l = document.getElementById('gestLabel');
+    if (l) l.textContent = txt;
+  }
+
+  function hdist(a, b) {
+    var dx = a.x - b.x, dy = a.y - b.y;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  function extCount(lm) {
+    var wrist = lm[0], n = 0;
+    var pairs = [[8, 6], [12, 10], [16, 14], [20, 18]];
+    for (var i = 0; i < pairs.length; i++) {
+      if (hdist(wrist, lm[pairs[i][0]]) > hdist(wrist, lm[pairs[i][1]]) * 1.16) n++;
+    }
+    return n;
+  }
+
+  function onHandResults(res) {
+    var lm = res.multiHandLandmarks && res.multiHandLandmarks[0];
+    var now = performance.now();
+    if (!lm) {
+      GEST.cursorOn = false;
+      GEST.pinch = false;
+      GEST.palmX = null;
+      GEST.openT = 0;
+      GEST.fistT = 0;
+      return;
+    }
+
+    var scale = Math.max(0.001, hdist(lm[0], lm[9]));
+    var pinchR = hdist(lm[4], lm[8]) / scale;
+    var ext = extCount(lm);
+    var fist = ext <= 1;
+    var open = ext >= 4 && pinchR > 0.55;
+    var pinching = pinchR < 0.42;
+
+    /* 捏取点 = 拇指尖与食指尖的中点（镜像后映射到整块屏幕） */
+    var mx = 1 - (lm[4].x + lm[8].x) / 2;
+    var my = (lm[4].y + lm[8].y) / 2;
+    var nx = clamp((mx - 0.16) / 0.68, 0, 1);
+    var ny = clamp((my - 0.13) / 0.74, 0, 1);
+    GEST.tx = nx * W;
+    GEST.ty = ny * H;
+    if (!GEST.cursorOn) { GEST.px = GEST.tx; GEST.py = GEST.ty; GEST.cursorOn = true; }
+    GEST.px += (GEST.tx - GEST.px) * 0.24;
+    GEST.py += (GEST.ty - GEST.py) * 0.24;
+
+    /* 捏取：合拢时锁定目标，松开时拆开 */
+    if (pinching) {
+      if (!GEST.pinch) GEST.pinch = true;
+    } else if (GEST.pinch) {
+      GEST.pinch = false;
+      if (!photoOpen) {
+        var hit = giftAt(GEST.px, GEST.py);
+        if (hit) {
+          spinYawVel = 0;
+          openPhoto(hit);
+        }
+      }
+    }
+
+    /* 手掌左右滑动 → 旋转圣诞树 */
+    var palmMx = 1 - (lm[0].x + lm[9].x) / 2;
+    var palmSpeed = GEST.palmX === null ? 99 : Math.abs(palmMx - GEST.palmX);
+    if (GEST.palmX !== null && !pinching && !fist) {
+      var dxp = palmMx - GEST.palmX;
+      if (Math.abs(dxp) > 0.010) {
+        targetYaw += dxp * 5.4;
+        spinYawVel = 0;
+      }
+    }
+    GEST.palmX = palmMx;
+
+    if (now > GEST.lockUntil && !photoOpen) {
+      /* 张开手掌并停住 → 破碎 */
+      if (open && palmSpeed < 0.030) {
+        if (!GEST.openT) GEST.openT = now;
+        if (now - GEST.openT > 620) {
+          toggleShatter(true);
+          showToast('张开手掌 · 破碎');
+          GEST.openT = 0;
+          GEST.lockUntil = now + 1500;
+        }
+      } else if (!open) {
+        GEST.openT = 0;
+      }
+
+      /* 握拳 → 复原 */
+      if (fist) {
+        if (!GEST.fistT) GEST.fistT = now;
+        if (now - GEST.fistT > 480) {
+          toggleShatter(false);
+          showToast('握拳 · 复原');
+          GEST.fistT = 0;
+          GEST.lockUntil = now + 1500;
+        }
+      } else {
+        GEST.fistT = 0;
+      }
+    }
+  }
+
+  function gestureSendLoop() {
+    if (!GEST.on) return;
+    var video = document.getElementById('camPrev');
+    if (video && video.readyState >= 2 && GEST.hands) {
+      try {
+        var pr = GEST.hands.send({ image: video });
+        if (pr && pr.catch) pr.catch(function () {});
+      } catch (e) { /* 单帧失败忽略 */ }
+    }
+    GEST.loopTimer = setTimeout(gestureSendLoop, 48);
+  }
+
+  function stopGestures() {
+    GEST.on = false;
+    GEST.loading = false;
+    GEST.cursorOn = false;
+    GEST.pinch = false;
+    GEST.palmX = null;
+    GEST.openT = 0;
+    GEST.fistT = 0;
+    if (GEST.loopTimer) { clearTimeout(GEST.loopTimer); GEST.loopTimer = 0; }
+    if (GEST.stream) {
+      try {
+        var tracks = GEST.stream.getTracks();
+        for (var i = 0; i < tracks.length; i++) tracks[i].stop();
+      } catch (e) {}
+      GEST.stream = null;
+    }
+    var video = document.getElementById('camPrev');
+    if (video) { video.classList.remove('on'); video.srcObject = null; }
+    var btn = document.getElementById('gestBtn');
+    if (btn) btn.classList.remove('on');
+    setGestLabel('手势控制');
+  }
+
+  function enableGestures() {
+    if (GEST.loading || GEST.on) return;
+    GEST.loading = true;
+    setGestLabel('正在启动…');
+    var video = document.getElementById('camPrev');
+
+    var getCam = (navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+      ? navigator.mediaDevices.getUserMedia({
+          video: { width: 480, height: 360, facingMode: 'user' }, audio: false
+        })
+      : Promise.reject(new Error('no camera api'));
+
+    getCam.then(function (stream) {
+      GEST.stream = stream;
+      video.srcObject = stream;
+      video.muted = true;
+      return video.play();
+    }).then(function () {
+      setGestLabel('加载手势模型…');
+      return loadScriptOnce(HANDS_BASE + 'hands.js', 'mpHands');
+    }).then(function () {
+      if (!window.Hands) throw new Error('no Hands');
+      GEST.hands = new window.Hands({
+        locateFile: function (f) { return HANDS_BASE + f; }
+      });
+      GEST.hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 0,
+        minDetectionConfidence: 0.60,
+        minTrackingConfidence: 0.55
+      });
+      GEST.hands.onResults(onHandResults);
+      GEST.on = true;
+      GEST.loading = false;
+      GEST.ready = true;
+      video.classList.add('on');
+      var btn = document.getElementById('gestBtn');
+      if (btn) btn.classList.add('on');
+      setGestLabel('手势已开启');
+      showToast('手势：捏取照片 · 手掌滑动旋转 · 张掌破碎 · 握拳复原');
+      gestureSendLoop();
+    }).catch(function () {
+      stopGestures();
+      showToast('摄像头未能开启：请允许授权，或用鼠标 / 触屏操作');
+    });
+  }
+
+  function drawGestureCursor() {
+    if (!GEST.cursorOn) return;
+    var t = time;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,222,168,' + (0.45 + 0.28 * Math.sin(t * 4.2)) + ')';
+    ctx.lineWidth = GEST.pinch ? 3 : 2;
+    ctx.beginPath();
+    ctx.arc(GEST.px, GEST.py, GEST.pinch ? 20 : 15, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = GEST.pinch ? 'rgba(255,246,226,.95)' : 'rgba(255,232,192,.8)';
+    ctx.beginPath();
+    ctx.arc(GEST.px, GEST.py, GEST.pinch ? 5 : 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
+
+  document.getElementById('gestBtn').addEventListener('click', function () {
+    if (GEST.on) {
+      stopGestures();
+      showToast('手势已关闭');
+    } else {
+      enableGestures();
+    }
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && GEST.on) stopGestures();
   });
 
   /* ================= 倒计时 ================= */
