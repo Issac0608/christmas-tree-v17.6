@@ -171,20 +171,19 @@ body{
 .pview.on{display:flex}
 .card{
   position:relative;width:min(560px,80vw);max-height:82vh;
-  background:linear-gradient(135deg,#FFF2CC 0%,#F0CE8E 32%,#CD9E58 68%,#9A7038 100%);
-  padding:18px 18px 0;border-radius:4px;
-  border:1px solid rgba(255,244,210,.75);
-  box-shadow:0 40px 90px rgba(0,0,0,.62),0 0 62px rgba(255,203,126,.32),
-             inset 0 1px 0 rgba(255,252,236,.85),inset 0 -1px 0 rgba(96,62,24,.55);
-  transform-origin:center;opacity:1;transition:transform .5s cubic-bezier(.19,.9,.28,1),opacity .35s;
+  background:none;padding:0;border:0;border-radius:6px;
+  transform-origin:center;opacity:1;
+  filter:drop-shadow(0 26px 64px rgba(0,0,0,.46));
 }
 .card img{
-  display:block;width:100%;max-height:calc(82vh - 96px);object-fit:contain;background:#0d1526;
-  box-shadow:0 0 0 1px rgba(255,238,196,.75),0 0 0 4px rgba(120,80,32,.35);
+  display:block;width:100%;max-height:82vh;object-fit:contain;
+  background:rgba(9,15,27,.26);border-radius:6px;
 }
 .card .cap{display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:12px 4px 14px;font-size:11.5px;letter-spacing:.16em;color:#4C3413;font-weight:500}
-.card .cap span:last-child{color:#5B4420;font-size:10.5px}
+  padding:14px 6px 2px;font-size:11px;letter-spacing:.18em;
+  color:rgba(255,236,205,.6);font-weight:500;text-shadow:0 2px 14px rgba(0,0,0,.8)}
+.card .cap span:last-child{color:rgba(255,236,205,.44);font-size:10px}
+.pburst{position:absolute;inset:0;width:100%;height:100%;z-index:31;pointer-events:none}
 .pclose{position:absolute;top:26px;right:26px;padding:8px 14px;border:1px solid rgba(255,255,255,.22);
   background:rgba(6,10,20,.4);color:rgba(244,247,255,.8);cursor:pointer;
   font-family:"Noto Serif SC",serif;font-size:11.5px;letter-spacing:.16em;z-index:32}
@@ -380,6 +379,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 </button>
 
 <div class="pview" id="pview">
+  <canvas class="pburst" id="pburst" aria-hidden="true"></canvas>
   <div class="card" id="pcard">
     <img id="pimg" alt="礼物里的照片">
     <div class="cap"><span id="pcapNo">No.01</span><span>藏在礼物里的照片</span></div>
@@ -2700,6 +2700,191 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var cardTimer = 0, pendingPhoto = null, cardAnim = null;
   var openSrcX = 0, openSrcY = 0;
 
+  /* ---------- 照片边缘粒子化：中间成片，越靠外越碎成星尘点阵 ---------- */
+  var photoMaskURL = null;
+  function buildPhotoMask() {
+    var S = 640;
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = S;
+    var g = cv.getContext('2d');
+    var img = g.createImageData(S, S), dt = img.data;
+    var HS = 0.86, OUT = 1.0;
+    for (var y = 0; y < S; y++) {
+      for (var x = 0; x < S; x++) {
+        var nx = Math.abs((x + 0.5) / S * 2 - 1);
+        var ny = Math.abs((y + 0.5) / S * 2 - 1);
+        var dd = nx > ny ? nx : ny;     /* 到最近一条边的归一化距离 */
+        var a = dd <= HS ? 1 : 0;
+        var i4 = (y * S + x) * 4;
+        dt[i4] = dt[i4 + 1] = dt[i4 + 2] = 255;
+        dt[i4 + 3] = (a * 255) | 0;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    function hsh(i) {
+      i = (i ^ 61) ^ (i >>> 16); i += i << 3; i ^= i >>> 4;
+      i = Math.imul(i, 0x27d4eb2d); i ^= i >>> 15;
+      return (i >>> 0) / 4294967295;
+    }
+    /* 最外一圈碎成星尘点：越靠外越稀、越小，形成照片边缘的粒子化轮廓 */
+    for (var gy = -10; gy < S; gy += 10) {
+      for (var gx = -10; gx < S; gx += 10) {
+        var px = gx + 10 * hsh(gx * 131 + gy * 977 + 7);
+        var py = gy + 10 * hsh(gx * 31 + gy * 4019 + 913);
+        var qx = Math.abs(px / S * 2 - 1), qy = Math.abs(py / S * 2 - 1);
+        var d2 = qx > qy ? qx : qy;
+        if (d2 < HS - 0.06) continue;
+        var k = (1.01 - d2) / (1.01 - HS);
+        if (hsh(gx * 13 + gy * 271 + 41) > 0.14 + 0.86 * k) continue;
+        g.beginPath();
+        g.arc(px, py, 1.5 + 2.8 * k, 0, 6.2831853);
+        g.fillStyle = 'rgba(255,255,255,' + (0.42 + 0.52 * k).toFixed(3) + ')';
+        g.fill();
+      }
+    }
+    return 'url("' + cv.toDataURL('image/png') + '")';
+  }
+
+  /* ---------- 照片粒子：从圣诞球心飞出，在照片边缘聚成星尘 ---------- */
+  var ptCv = document.getElementById('pburst');
+  var ptCtx = ptCv.getContext('2d');
+  var ptParts = [], ptRaf = 0, ptW = 0, ptH = 0, ptLive = false;
+  var ptBall = { x: 0, y: 0, r: 0 };
+  var ptP1 = { sx: 0, sy: 0, rz: 0, p: 1 }, ptP2 = { sx: 0, sy: 0, rz: 0, p: 1 };
+  var PT_COLS = ['#ffd79a', '#ffe9c4', '#fff7ea', '#bfe6ff', '#ffc98a'];
+
+  function ptResize() {
+    ptW = window.innerWidth; ptH = window.innerHeight;
+    var pr = Math.min(2, window.devicePixelRatio || 1);
+    ptCv.width = Math.floor(ptW * pr);
+    ptCv.height = Math.floor(ptH * pr);
+    ptCtx.setTransform(pr, 0, 0, pr, 0, 0);
+  }
+
+  function ptBallPos() {
+    proj(0, SPH_CY, 0, ptP1);
+    proj(SPH_R * 1.06, SPH_CY, 0, ptP2);
+    ptBall.x = ptP1.sx;
+    ptBall.y = ptP1.sy;
+    ptBall.r = Math.max(40, Math.abs(ptP2.sx - ptP1.sx) * 1.06);
+  }
+
+  function ptStart(rect, oy) {
+    ptResize();
+    var cx1 = rect.left + rect.width / 2, cy1 = rect.top + rect.height / 2;
+    var hw = Math.max(20, rect.width / 2), hh = Math.max(20, rect.height / 2);
+    var now = performance.now();
+    ptParts.length = 0;
+    var N = 430;
+    for (var i = 0; i < N; i++) {
+      var th = Math.random() * 6.2831853;
+      var ex = Math.cos(th), ey = Math.sin(th);
+      var mx = Math.max(Math.abs(ex), Math.abs(ey));
+      var inset = Math.random() < 0.32 ? Math.random() * 0.42 : Math.random() * 0.05;
+      var sc = (1 - inset) / mx;
+      var tx = cx1 + ex * hw * sc, ty = cy1 + ey * hh * sc;
+      var sx, sy;
+      if (oy) {
+        var a2 = Math.random() * 6.2831853;
+        var rr = ptBall.r * Math.sqrt(Math.random()) * 0.82;
+        sx = ptBall.x + Math.cos(a2) * rr * 1.12;
+        sy = ptBall.y + Math.sin(a2) * rr * 0.84;
+      } else {
+        var a3 = Math.random() * 6.2831853, r3 = 22 * Math.sqrt(Math.random());
+        sx = cx1 + Math.cos(a3) * r3;
+        sy = cy1 + Math.sin(a3) * r3;
+      }
+      ptParts.push({
+        x0: sx, y0: sy, x1: tx, y1: ty,
+        cx: (sx + tx) / 2 + (Math.random() - 0.5) * 160,
+        cy: (sy + ty) / 2 + (Math.random() - 0.5) * 160 - 46,
+        t0: now + Math.random() * 200,
+        dur: 660 + Math.random() * 420,
+        al: 0.32 + Math.random() * 0.42,
+        sz: 0.55 + Math.random() * 1.45,
+        ph: Math.random() * 6.2831853,
+        c1: PT_COLS[(Math.random() * PT_COLS.length) | 0],
+        keep: i < 205, out: false, ot: 0, odur: 0
+      });
+    }
+    ptLive = true;
+    if (!ptRaf) ptRaf = requestAnimationFrame(ptTick);
+  }
+
+  function ptScatter() {
+    var now = performance.now();
+    for (var i = 0; i < ptParts.length; i++) {
+      var P = ptParts[i];
+      if (P.out) continue;
+      var p = (now - P.t0) / P.dur;
+      if (p <= 0) { P.curX = P.x0; P.curY = P.y0; }
+      else if (p >= 1) { P.curX = P.x1; P.curY = P.y1; }
+      else {
+        var e = 1 - Math.pow(1 - p, 3), u = 1 - e;
+        P.curX = u * u * P.x0 + 2 * u * e * P.cx + e * e * P.x1;
+        P.curY = u * u * P.y0 + 2 * u * e * P.cy + e * e * P.y1;
+      }
+      P.out = true;
+      P.ot = now + Math.random() * 130;
+      P.odur = 620 + Math.random() * 320;
+    }
+    if (!ptRaf) ptRaf = requestAnimationFrame(ptTick);
+  }
+
+  function ptTick() {
+    ptRaf = 0;
+    if (!ptW) return;
+    var now = performance.now(), alive = 0;
+    ptCtx.clearRect(0, 0, ptW, ptH);
+    ptCtx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < ptParts.length; i++) {
+      var P = ptParts[i];
+      if (now < P.t0) { alive++; continue; }
+      var x, y, a;
+      if (P.out) {
+        var q = (now - P.ot) / P.odur;
+        if (q >= 1) continue;
+        var e2 = q * q * (3 - 2 * q);
+        x = P.curX + (ptBall.x - P.curX) * e2 + Math.sin(P.ph + q * 5) * 26 * e2;
+        y = P.curY + (ptBall.y - P.curY) * e2 + Math.cos(P.ph + q * 5) * 26 * e2;
+        a = P.al * (1 - e2) * 0.85;
+      } else {
+        var p = (now - P.t0) / P.dur;
+        if (p < 1) {
+          var e3 = 1 - Math.pow(1 - p, 3), u3 = 1 - e3;
+          x = u3 * u3 * P.x0 + 2 * u3 * e3 * P.cx + e3 * e3 * P.x1;
+          y = u3 * u3 * P.y0 + 2 * u3 * e3 * P.cy + e3 * e3 * P.y1;
+          a = P.al * (0.2 + 0.8 * p);
+        } else {
+          if (!P.keep) continue;
+          x = P.x1 + Math.sin(now * 0.0016 + P.ph) * 2.7;
+          y = P.y1 + Math.cos(now * 0.0013 + P.ph * 1.4) * 2.7;
+          a = P.al * (0.36 + 0.34 * Math.sin(now * 0.0019 + P.ph * 1.7));
+        }
+      }
+      if (a <= 0.03) continue;
+      alive++;
+      ptCtx.globalAlpha = Math.min(1, a * 0.20);
+      ptCtx.fillStyle = P.c1;
+      ptCtx.beginPath();
+      ptCtx.arc(x, y, P.sz * 2.7, 0, 6.2831853);
+      ptCtx.fill();
+      ptCtx.globalAlpha = Math.min(1, a * 1.05);
+      ptCtx.beginPath();
+      ptCtx.arc(x, y, Math.max(0.5, P.sz * 0.8), 0, 6.2831853);
+      ptCtx.fill();
+    }
+    ptCtx.globalAlpha = 1;
+    ptCtx.globalCompositeOperation = 'source-over';
+    if (alive > 0) ptRaf = requestAnimationFrame(ptTick);
+    else {
+      ptParts.length = 0;
+      ptLive = false;
+      ptCtx.clearRect(0, 0, ptW, ptH);
+    }
+  }
+
+
   function showToast(txt) {
     var el = document.getElementById('toast');
     if (!el) return;
@@ -2737,34 +2922,44 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (!photoOpen || !g) return;
     pimg.src = photos[g.photoIdx];
     pcapNo.textContent = 'No.' + String(g.photoIdx + 1).padStart(2, '0');
+    if (!photoMaskURL) {
+      photoMaskURL = buildPhotoMask();
+      pimg.style.webkitMaskImage = photoMaskURL;
+      pimg.style.maskImage = photoMaskURL;
+      pimg.style.webkitMaskSize = pimg.style.maskSize = '100% 100%';
+      pimg.style.webkitMaskRepeat = pimg.style.maskRepeat = 'no-repeat';
+    }
     pview.classList.add('on');
     photoOpenAt = performance.now();
+    pview.style.transition = 'opacity .34s';
+    pview.style.opacity = '0';
+    pview.style.opacity = '1';
 
-    var ox = openSrcX - window.innerWidth / 2;
-    var oy = openSrcY - window.innerHeight / 2;
-    var START = 'translate(' + ox + 'px,' + oy + 'px) perspective(760px) rotateY(-12deg) rotate(-7deg) scale(.36)';
-    var END = 'translate(0px,0px) perspective(760px) rotateY(-360deg) rotate(0.8deg) scale(1)';
     if (cardAnim) { cardAnim.cancel(); cardAnim = null; }
     pcard.style.transition = 'none';
-    pcard.style.transform = START;
-    pcard.style.opacity = '0.40';
-    pview.style.opacity = '0';
-    void pcard.offsetWidth; /* 让起始帧成为动画基线 */
+    pcard.style.transform = 'scale(1)';
+    pcard.style.opacity = '0';
+    void pcard.offsetWidth;
+    /* 先量出照片终态边框，粒子从圣诞球心飞向这圈边缘 */
+    var rect = pcard.getBoundingClientRect();
+    ptStart(rect, shatter.level > 0.12);
 
-    /* 参考站做法：相框被"抓"到镜头前——从球上的斜姿贴到屏幕中央、绕自身竖轴整圈翻转、放大、正对镜面 */
+    /* 粒子先到，照片随后在星尘里浮现 */
     cardAnim = pcard.animate(
-      [{ transform: START, opacity: 0.40 }, { transform: END, opacity: 1 }],
-      { duration: 780, easing: 'ease-in-out', fill: 'both' }
+      [
+        { transform: 'scale(.86)', opacity: 0, offset: 0 },
+        { transform: 'scale(.88)', opacity: 0, offset: 0.44 },
+        { transform: 'scale(1)', opacity: 1, offset: 1 }
+      ],
+      { duration: 1240, easing: 'ease-out', fill: 'both' }
     );
     cardAnim.onfinish = function () {
       pcard.style.transition = 'none';
-      pcard.style.transform = END;
+      pcard.style.transform = 'scale(1)';
       pcard.style.opacity = '1';
       cardAnim.cancel();
       cardAnim = null;
     };
-    pview.style.transition = 'opacity .34s';
-    pview.style.opacity = '1';
   }
 
   function closePhoto() {
@@ -2773,15 +2968,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (cardTimer) { clearTimeout(cardTimer); cardTimer = 0; }
     pendingPhoto = null;
     if (cardAnim) { cardAnim.cancel(); cardAnim = null; }
-    pcard.style.transition = 'none';
-    pcard.style.transform = 'translate(0px,0px) perspective(760px) rotateY(-360deg) rotate(0.8deg) scale(1)';
-    void pcard.offsetWidth;
-    pcard.style.transition = 'transform .62s ease-in-out, opacity .34s ease-in';
-    pcard.style.transform = 'translate(' + (openSrcX - window.innerWidth / 2) + 'px,' +
-      (openSrcY - window.innerHeight / 2) + 'px) perspective(760px) rotateY(-92deg) rotate(-6deg) scale(.36)';
+    pcard.style.transition = 'transform .46s ease-in, opacity .4s ease-in';
+    pcard.style.transform = 'scale(.9)';
     pcard.style.opacity = '0';
     pview.style.transition = 'opacity .34s';
     pview.style.opacity = '0';
+    ptScatter();
     setTimeout(function () {
       pview.classList.remove('on');
       pview.style.opacity = '';
@@ -2792,7 +2984,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         photoGifts[i].opened = shattered;
         if (!shattered) photoGifts[i].openAnim = 0;
       }
-    }, 640);
+    }, 780);
   }
 
   document.getElementById('pclose').addEventListener('click', closePhoto);
