@@ -2301,14 +2301,56 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ctx.drawImage(SPR.gold, -gl / 2, -gl / 2, gl, gl);
     ctx.globalCompositeOperation = 'source-over';
 
-    /* 板的厚度：往球外方向错一层暗金侧壁 */
-    var ex = it.x - cx, ey = it.y - cy;
-    var el = Math.sqrt(ex * ex + ey * ey) || 1;
-    var off = w * 0.05;
-    var ox = ex / el * off, oy = ey / el * off;
-    ctx.globalAlpha = app * it.dim * 0.78;
-    ctx.fillStyle = '#38220F';
-    ctx.fillRect(-half + ox, -hh + oy, w, h);
+    /* 框是有厚度的立体板：整块板跟着场景轻轻摆动，侧边露出一条金框的厚度，
+       正面、背面、左右侧面都在，不是一张贴纸 */
+    var yawC = 0.20 * (Math.sin(g.ringA0 || 0) >= 0 ? 1 : -1) + 0.18 * Math.sin(t * 0.52 + (g.ringA0 || 0)) + 0.08 * Math.sin(cam.yaw * 0.85);
+    var cs = Math.cos(yawC), sn = Math.sin(yawC);
+    var dep = w * 0.170;
+    ctx.scale(cs, 1);
+
+    /* 背板：往转动方向偏开屏宽的 6%，形成厚度 */
+    var sOff = -dep * sn / (cs || 0.001);
+    ctx.globalAlpha = app * it.dim * 0.88;
+    ctx.fillStyle = '#2C1B0D';
+    ctx.fillRect(-half + sOff, -hh, w, h);
+
+    /* 侧壁：正面边缘到背面边缘那条带子 */
+    var bx1 = Math.min(half, half + sOff);
+    var bw = Math.abs(sOff);
+    if (bw > 0.6) {
+      var swg = ctx.createLinearGradient(half + sOff, 0, half, 0);
+      swg.addColorStop(0, '#3A240E');
+      swg.addColorStop(0.55, '#8A5E28');
+      swg.addColorStop(1, '#C89A52');
+      if (sOff < 0) {
+        swg = ctx.createLinearGradient(half + sOff, 0, half, 0);
+        swg.addColorStop(0, '#C89A52');
+        swg.addColorStop(0.45, '#8A5E28');
+        swg.addColorStop(1, '#3A240E');
+      }
+      ctx.globalAlpha = app * it.dim * 0.95;
+      ctx.fillStyle = swg;
+      ctx.fillRect(bx1, -hh, bw, h);
+      /* 侧壁的暗边，交代清楚"这一侧是朝里的" */
+      ctx.globalAlpha = app * it.dim * 0.55;
+      ctx.fillStyle = 'rgba(28,16,6,0.9)';
+      ctx.fillRect(bx1 + (sOff > 0 ? 0 : bw - Math.max(1, bw * 0.18)), -hh,
+                   Math.max(1, bw * 0.18), h);
+    }
+
+    /* 上、下两条边的厚度：顶边受光发亮，底边压暗，正对着看也有板厚 */
+    var thg = ctx.createLinearGradient(0, -hh - h * 0.055, 0, -hh);
+    thg.addColorStop(0, '#E0B87A');
+    thg.addColorStop(0.72, '#A97B34');
+    thg.addColorStop(1, '#8E6428');
+    ctx.globalAlpha = app * it.dim * 0.95;
+    ctx.fillStyle = thg;
+    ctx.fillRect(-half, -hh - h * 0.055, w, h * 0.055);
+    var bhg = ctx.createLinearGradient(0, hh, 0, hh + h * 0.05);
+    bhg.addColorStop(0, '#7A5320');
+    bhg.addColorStop(1, '#31200C');
+    ctx.fillStyle = bhg;
+    ctx.fillRect(-half, hh, w, h * 0.05);
 
     /* 框面 */
     ctx.globalAlpha = app * it.dim;
@@ -2700,14 +2742,14 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var ox = openSrcX - window.innerWidth / 2;
     var oy = openSrcY - window.innerHeight / 2;
     pcard.style.transition = 'none';
-    pcard.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(.40) rotate(-9deg)';
+    pcard.style.transform = 'translate(' + ox + 'px,' + oy + 'px) perspective(820px) rotateY(-82deg) rotate(-11deg) scale(.34)';
     pcard.style.opacity = '0.15';
     pview.style.opacity = '0';
 
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
-        pcard.style.transition = 'transform .56s cubic-bezier(.19,.9,.28,1), opacity .32s';
-        pcard.style.transform = 'translate(0px,0px) scale(1) rotate(-1.2deg)';
+        pcard.style.transition = 'transform .68s cubic-bezier(.2,.86,.24,1), opacity .34s';
+        pcard.style.transform = 'translate(0px,0px) perspective(820px) rotateY(0deg) rotate(-1.2deg) scale(1)';
         pcard.style.opacity = '1';
         pview.style.transition = 'opacity .30s';
         pview.style.opacity = '1';
@@ -2721,7 +2763,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (cardTimer) { clearTimeout(cardTimer); cardTimer = 0; }
     pendingPhoto = null;
     pcard.style.transition = 'transform .38s ease-in, opacity .3s';
-    pcard.style.transform = 'translate(0px,30px) scale(.86)';
+    pcard.style.transform = 'translate(0px,26px) perspective(820px) rotateY(58deg) scale(.84)';
     pcard.style.opacity = '0';
     pview.style.transition = 'opacity .34s';
     pview.style.opacity = '0';
