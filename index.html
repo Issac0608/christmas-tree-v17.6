@@ -1488,7 +1488,19 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     }
     for (var c2 = 0; c2 < treeLights.length; c2++) {
       var tl = treeLights[c2];
-      proj(tl.x, tl.y, tl.z, tl);
+      if (env > 0) {
+        /* 彩灯跟针叶一起碎开，散到球壳上 */
+        shellDir(tl, 3.4);
+        var lrf = SPH_R * tl._rf;
+        var ltx = tl._ux * lrf, lty = SPH_CY + tl._uy * lrf, ltz = tl._uz * lrf;
+        proj(tl.x + (ltx - tl.x) * env,
+             tl.y + (lty - tl.y) * env,
+             tl.z + (ltz - tl.z) * env, tl);
+        tl.soft = 1 - 0.62 * clamp((tl._rf - SPH_SOFT0) / (1 - SPH_SOFT0), 0, 1);
+      } else {
+        tl.soft = 1;
+        proj(tl.x, tl.y, tl.z, tl);
+      }
       tl.reveal = revealAlpha(tl.h);
       renderRefs.push(tl);
     }
@@ -1501,13 +1513,25 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       var gy = gift.y * k + Math.sin(t * 0.75 + gift.bob) * gift.bobAmp;
       var gx = gift.x * k, gz = gift.z * k;
       if (env > 0) {
-        /* 礼物贴着球面排成几道"星环"，各自慢慢公转 */
+        /* 破碎后：礼物在球面四周随机散开（每件一个固定的随机方向，壳层半径也随机），
+           整团再慢慢绕竖轴公转，所以看起来是绕着光球飘 */
+        if (gift._sx === undefined) {
+          var uu = Math.random() * 2 - 1;
+          var pph = Math.random() * Math.PI * 2;
+          var rrp = Math.sqrt(Math.max(0, 1 - uu * uu));
+          gift._sx = Math.cos(pph) * rrp;
+          gift._sy = uu;
+          gift._sz = Math.sin(pph) * rrp;
+          gift._sr = 1.00 + Math.random() * 0.24;
+        }
         var orb = t * gift.ringSpd + gift.ringA0;
-        var lat = gift.ringLat;
-        var rrg = SPH_R * gift.ringRad * Math.cos(lat);
-        var gtx = Math.cos(orb) * rrg;
-        var gtz = Math.sin(orb) * rrg;
-        var gty = SPH_CY + SPH_R * gift.ringRad * Math.sin(lat);
+        var gca = Math.cos(orb), gsa = Math.sin(orb);
+        var gvx = gift._sx * gca - gift._sz * gsa;
+        var gvz = gift._sx * gsa + gift._sz * gca;
+        var gR = SPH_R * gift._sr;
+        var gtx = gvx * gR;
+        var gtz = gvz * gR;
+        var gty = SPH_CY + gift._sy * gR;
         gx += (gtx - gx) * env;
         gz += (gtz - gz) * env;
         gy += (gty - gy) * env;
@@ -1552,7 +1576,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         var ld0 = 0.55 + 0.45 * (0.5 + it.rz / (2 * R));
         var ls0 = it.size * treeH * it.persp * 5.3 * (0.88 + 0.28 * lp0);
         var rr0 = ls0 * 0.21;
-        ctx.globalAlpha = clamp(0.72 + 0.28 * lp0, 0, 1) * ld0 * it.reveal;
+        ctx.globalAlpha = clamp(0.72 + 0.28 * lp0, 0, 1) * ld0 * it.reveal * (it.soft === undefined ? 1 : it.soft);
         ctx.fillStyle = 'rgb(' + (it.col || '255,190,96') + ')';
         ctx.beginPath();
         ctx.arc(it.sx, it.sy, rr0, 0, Math.PI * 2);
@@ -1591,7 +1615,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         var lde = 0.55 + 0.45 * (0.5 + it2.rz / (2 * R));
         if (env > 0) lde *= 1;
         var lsz = it2.size * treeH * it2.persp * 4.6 * (0.88 + 0.28 * lpu);
-        ctx.globalAlpha = (0.13 + 0.30 * lpu) * lde * it2.reveal;
+        ctx.globalAlpha = (0.13 + 0.30 * lpu) * lde * it2.reveal * (it2.soft === undefined ? 1 : it2.soft);
         ctx.drawImage(it2.spr, it2.sx - lsz / 2, it2.sy - lsz / 2, lsz, lsz);
       }
     }
