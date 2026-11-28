@@ -194,6 +194,64 @@ body{
 .replay-btn svg{width:18px;height:18px;display:block}
 .panel.open ~ .replay-btn{opacity:0;pointer-events:none}
 
+/* ---------- 右侧：圣诞布置折叠页 ---------- */
+.deco-tab{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:19;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  width:30px;height:86px;padding:0;border:1px solid rgba(255,196,107,.30);border-right:none;
+  border-radius:8px 0 0 8px;background:rgba(8,14,26,.72);backdrop-filter:blur(10px);
+  color:#ffd79a;font-size:17px;line-height:1;letter-spacing:0;
+  transition:background .25s,border-color .25s,transform .25s,opacity .3s}
+.deco-tab:hover{background:rgba(255,196,107,.16);border-color:rgba(255,196,107,.7);transform:translateY(-50%) translateX(-2px)}
+.deco-tab .ar{display:block;transform:translateY(-1px)}
+.deco-tab.open{opacity:0;pointer-events:none}
+
+.deco-panel{width:min(392px,94vw)}
+.deco-body{display:flex;flex-direction:column;gap:16px;overflow-y:auto;flex:1 1 auto;min-height:0;
+  scrollbar-width:thin;scrollbar-color:rgba(255,196,107,.34) transparent;overscroll-behavior:contain}
+.deco-body::-webkit-scrollbar{width:6px}
+.deco-body::-webkit-scrollbar-thumb{background:rgba(255,196,107,.30);border-radius:3px}
+.ctl{display:flex;flex-direction:column;gap:9px;padding:12px 13px;
+  border:1px solid rgba(255,255,255,.09);background:rgba(18,30,54,.42)}
+.ctl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  font-size:11.5px;letter-spacing:.14em;color:rgba(226,233,247,.62)}
+.ctl-head b{font-family:"Cormorant Garamond",serif;font-weight:400;font-size:16px;
+  color:#ffe6b8;letter-spacing:.04em}
+.mini-btn{padding:5px 11px;border:1px solid rgba(255,196,107,.36);background:rgba(255,196,107,.08);
+  color:#ffe9c6;cursor:pointer;font-family:"Noto Serif SC",serif;font-size:11px;letter-spacing:.1em;
+  transition:background .2s,border-color .2s}
+.mini-btn:hover{background:rgba(255,196,107,.20);border-color:rgba(255,196,107,.7)}
+input[type=range].gift-range{-webkit-appearance:none;appearance:none;width:100%;height:20px;
+  background:transparent;cursor:pointer;margin:0}
+input[type=range].gift-range::-webkit-slider-runnable-track{height:3px;border-radius:2px;
+  background:linear-gradient(90deg,rgba(255,196,107,.85),rgba(255,196,107,.22))}
+input[type=range].gift-range::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;
+  margin-top:-6px;border-radius:50%;background:#ffd79a;border:none;
+  box-shadow:0 0 10px rgba(255,196,107,.7)}
+input[type=range].gift-range::-moz-range-track{height:3px;border-radius:2px;background:rgba(255,196,107,.6)}
+input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:#ffd79a}
+
+/* ---------- 操作指南 ---------- */
+.guide{position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:center;
+  background:rgba(4,6,14,.74);backdrop-filter:blur(4px);padding:24px}
+.guide.on{display:flex}
+.guide-card{width:min(560px,92vw);max-height:84vh;overflow-y:auto;padding:24px 26px 20px;
+  background:rgba(12,20,36,.96);border:1px solid rgba(255,196,107,.26);
+  box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.guide-card h3{margin:0 0 15px;font-family:"Cormorant Garamond","Noto Serif SC",serif;font-weight:400;
+  font-size:20px;letter-spacing:.16em;color:#ffe9c6}
+.guide-card ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:11px}
+.guide-card li{display:grid;grid-template-columns:88px 1fr;gap:12px;align-items:baseline;
+  font-size:12.5px;line-height:1.8;letter-spacing:.06em;color:rgba(226,233,247,.72)}
+.guide-card li b{font-family:"Noto Serif SC",serif;font-weight:400;color:#ffd79a;letter-spacing:.1em;
+  font-size:11.5px;text-align:right}
+.guide-card .gfoot{margin-top:19px;display:flex;justify-content:flex-end}
+.guide-card .mini-btn{padding:7px 18px;font-size:11.5px}
+
+@media (max-width:820px){
+  .deco-tab{width:26px;height:72px;font-size:15px}
+  .deco-panel{width:100%}
+}
+
 @media (max-width:820px){
   .replay-btn{top:14px;right:14px;width:34px;height:34px}
   .hud{left:18px;right:18px;top:20px;gap:8px}
@@ -248,11 +306,8 @@ body{
   <span class="legend-x" id="legendX" role="button" tabindex="0" aria-label="关闭提示" title="关闭提示">&#10005;</span>
 </p>
 
-<button class="album-btn" id="albumBtn" aria-label="照片菜单">
-  <span class="mark" aria-hidden="true"></span>
-  <span class="label">照片菜单</span>
-  <b id="albumCount">0/15</b>
-  <span class="collapse-x" id="albumCollapse" role="button" tabindex="0" title="收起菜单" aria-label="收起菜单">&#10005;</span>
+<button class="deco-tab" id="decoTab" aria-label="打开圣诞布置" title="圣诞布置">
+  <span class="ar" aria-hidden="true">&#8249;</span>
 </button>
 
 <button class="gest-btn" id="gestBtn" aria-label="开启摄像头手势控制">
@@ -261,18 +316,49 @@ body{
 <video class="cam-prev" id="camPrev" playsinline muted aria-hidden="true"></video>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<aside class="panel" id="albumPanel" aria-label="照片菜单">
+<aside class="panel deco-panel" id="decoPanel" aria-label="圣诞布置">
   <div class="panel-head">
-    <h2 class="panel-title">照片<span>15 张</span></h2>
+    <h2 class="panel-title">圣诞布置<span>Decor</span></h2>
     <button class="icon-btn" id="panelClose" aria-label="关闭">&#10005;</button>
   </div>
-  <p class="panel-tip">放进来的照片只保存在这台设备的浏览器里，不会上传到服务器。只有装了照片的礼物才会发光、才拆得开。</p>
-  <div class="slots" id="slots"></div>
+  <div class="deco-body">
+    <section class="ctl">
+      <div class="ctl-head"><span>树下礼物数量</span><b id="giftNum">36</b></div>
+      <input type="range" class="gift-range" id="giftRange" min="8" max="60" step="2" value="36"
+             aria-label="树下礼物数量">
+    </section>
+    <section class="ctl">
+      <div class="ctl-head">
+        <span>藏在礼物里的照片 <b id="albumCount">0/15</b></span>
+        <button class="mini-btn" id="pickMany">一次选 15 张</button>
+      </div>
+      <p class="panel-tip">照片只存在这台设备的浏览器里，不会上传。只有装了照片的礼物才发光、才拆得开；破碎时照片会自己打开、一直面向你。</p>
+      <div class="slots" id="slots"></div>
+      <p class="panel-tip" id="albumTip">已用 0 / 15</p>
+    </section>
+  </div>
   <div class="panel-foot">
     <button class="link-btn" id="clearAll">清空全部</button>
-    <span id="albumTip">已用 0 / 15</span>
+    <button class="link-btn" id="guideBtn">操作指南</button>
   </div>
 </aside>
+
+<div class="guide" id="guide" role="dialog" aria-modal="true" aria-label="操作指南">
+  <div class="guide-card">
+    <h3>操作指南</h3>
+    <ul>
+      <li><b>旋转</b><span>按住拖动左右旋转；快速甩动后会带着惯性慢慢停下。</span></li>
+      <li><b>缩放</b><span>滚轮前后推拉镜头，手机上双指捏合缩放。</span></li>
+      <li><b>破碎</b><span>在树身上长按约半秒，整棵树连同礼物散开；再长按一次复原。</span></li>
+      <li><b>看照片</b><span>点会发光、带金色光圈的礼物，礼物盒打开，照片浮出来。</span></li>
+      <li><b>破碎时</b><span>所有礼物飞散，照片自己打开并一直面向屏幕，点照片可放大查看，查看时树暂停旋转。</span></li>
+      <li><b>重出现</b><span>右上角循环箭头：树重新长一遍，已经放进去的照片不受影响。</span></li>
+      <li><b>布置</b><span>右侧箭头打开：拖动滑块调整树下礼物的数量；一次可加 15 张照片。</span></li>
+      <li><b>手势</b><span>开启摄像头后：食指与拇指捏合选礼物，手掌左右滑动转树，张开手掌破碎，握拳复原。</span></li>
+    </ul>
+    <div class="gfoot"><button class="mini-btn" id="guideClose">知道了</button></div>
+  </div>
+</div>
 
 <button class="replay-btn" id="replayBtn" aria-label="让圣诞树重新出现一遍" title="让圣诞树重新出现一遍">
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -289,7 +375,7 @@ body{
   <button class="pclose" id="pclose">关闭</button>
 </div>
 
-<input type="file" id="fileInput" accept="image/*" hidden>
+<input type="file" id="fileInput" accept="image/*" multiple hidden>
 
 <script>
 (function () {
@@ -443,15 +529,17 @@ body{
   })();
 
   (function buildBulbs() {
-    var count = 150, spirals = 5.4;
+    /* 完美螺旋：高度均匀、角度均匀，半径走一条平滑锥面（不跟着裙边的锯齿抖），
+       整棵盘 5 圈，圈距一模一样 */
+    var count = 320, turns = 5;
     for (var i = 0; i < count; i++) {
       var u = i / (count - 1);
-      var t = 0.03 + u * 0.94;
-      var rad = radiusAt(t) * 1.04;
-      var th = 0.6 + u * spirals * Math.PI * 2;
+      var t = 0.026 + u * 0.948;
+      var rad = R * (1 - t) * 1.12;
+      var th = 0.42 + u * turns * Math.PI * 2;
       bulbs.push({
         kind: 'b', x: rad * Math.cos(th), y: t - 0.5, z: rad * Math.sin(th), h: t,
-        size: 0.0062 + Math.random() * 0.0018, phase: i * 0.32,
+        size: 0.0058 + Math.random() * 0.0016, phase: i * 0.32,
         reveal: 1, rz: 0, sx: 0, sy: 0, persp: 1
       });
     }
@@ -497,7 +585,7 @@ body{
       tumble: (Math.random() - 0.5) * 3.2,
       bob: Math.random() * Math.PI * 2,
       bobAmp: isGround ? 0 : 0.006 + Math.random() * 0.012,
-      spawnDelay: Math.random() * 0.55,
+      hgt: clamp(y + 0.5, 0, 1),          /* 它长在多高：光带扫到这个高度才生成它 */
       hasPhoto: !!hasPhoto,
       opened: false,
       openAnim: 0,
@@ -525,15 +613,24 @@ body{
     }
   }
 
-  /* 堆在树脚下的礼物：贴地、不漂浮、不自转；数量是原来的近三倍，个头更小 */
+  /* 堆在树脚下的礼物：贴地、不漂浮、不自转；数量可以由「圣诞布置」里的滑块调 */
+  var GROUND_KEY = 'aurora-noel-ground-count';
+  var groundCount = 36, groundUserSet = false;
+  (function readGroundCount() {
+    try {
+      var v = parseInt(localStorage.getItem(GROUND_KEY), 10);
+      if (v >= 8 && v <= 60) { groundCount = v; groundUserSet = true; }
+    } catch (e) { /* 忽略 */ }
+  })();
+
   function buildGroundGifts() {
     groundGifts = [];
-    var n = mobile ? 24 : 36;
+    var n = groundCount;
     for (var i = 0; i < n; i++) {
       var outer = (i % 9 === 0 || i % 9 === 4);
       var ringR = outer ? (0.30 + Math.random() * 0.14) : (0.175 + Math.random() * 0.10);
       var th = (i / n) * Math.PI * 2 + (outer ? 0.42 : 0.13) + (Math.random() - 0.5) * 0.30;
-      var s = (0.0135 + Math.random() * 0.0165) * (mobile ? 0.94 : 1);
+      var s = (0.0135 + Math.random() * 0.0165) * (mobile ? 0.94 : 1) * (n > 44 ? 0.86 : 1);
       var cxr = Math.cos(th), sxr = Math.sin(th);
       var g = makeGift(ringR * cxr, -0.5 + s, ringR * sxr, s, false, 'ground');
       g.rotY = Math.floor(Math.random() * 4) * (Math.PI / 2) + 0.12;
@@ -875,6 +972,7 @@ body{
     /* 手机 / 桌面用不同的礼物数量，切换布局时重建一次 */
     if (giftLayoutMobile !== mobile) {
       giftLayoutMobile = mobile;
+      if (!groundUserSet) groundCount = mobile ? 24 : 36;
       buildDecoGifts();
       buildGroundGifts();
       buildPhotoGifts();
@@ -889,7 +987,7 @@ body{
     cam.sinY = Math.sin(cam.yaw); cam.cosY = Math.cos(cam.yaw);
     cam.sinP = Math.sin(cam.pitch); cam.cosP = Math.cos(cam.pitch);
     /* 破碎时相机后撤，让碎片铺开的范围更宏大 */
-    cam.effDist = cam.dist + shatter.level * 0.30;
+    cam.effDist = cam.dist + shatter.level * 0.21;
   }
 
   function proj(x, y, z, out) {
@@ -1119,10 +1217,10 @@ body{
     ctx.closePath();
 
     var bg = ctx.createLinearGradient(cx - treeH * 0.42, topY, cx + treeH * 0.30, botY);
-    bg.addColorStop(0, 'rgba(38,86,62,0.40)');
-    bg.addColorStop(0.38, 'rgba(20,54,40,0.46)');
-    bg.addColorStop(0.76, 'rgba(10,32,24,0.52)');
-    bg.addColorStop(1, 'rgba(5,16,12,0.58)');
+    bg.addColorStop(0, 'rgba(44,96,70,0.62)');
+    bg.addColorStop(0.38, 'rgba(24,62,46,0.68)');
+    bg.addColorStop(0.76, 'rgba(12,38,28,0.74)');
+    bg.addColorStop(1, 'rgba(6,18,14,0.80)');
     ctx.fillStyle = bg;
     ctx.fill();
 
@@ -1267,12 +1365,13 @@ body{
     for (var i = 0; i < needles.length; i++) {
       var n = needles[i];
       if (env > 0) {
-        var sp = env * (1.45 + n.sr * 2.65);
+        /* 破碎幅度整体收到原来的七成 */
+        var sp = env * (1.02 + n.sr * 1.86);
         var ang = env * (0.85 + n.sr * 0.65) * (n.sd > Math.PI ? -1 : 1);
         var ca = Math.cos(ang), sa = Math.sin(ang);
-        var rx0 = (n.x * ca - n.z * sa) * (1 + sp) + Math.cos(n.sd) * env * 0.42 * n.sr;
-        var rz0 = (n.x * sa + n.z * ca) * (1 + sp) + Math.sin(n.sd) * env * 0.42 * n.sr;
-        var ry0 = n.y + Math.sin(n.sd) * env * 0.86 * n.sr + env * 0.10 * (n.sr - 0.5);
+        var rx0 = (n.x * ca - n.z * sa) * (1 + sp) + Math.cos(n.sd) * env * 0.29 * n.sr;
+        var rz0 = (n.x * sa + n.z * ca) * (1 + sp) + Math.sin(n.sd) * env * 0.29 * n.sr;
+        var ry0 = n.y + Math.sin(n.sd) * env * 0.60 * n.sr + env * 0.07 * (n.sr - 0.5);
         proj(rx0, ry0, rz0, n);
       } else {
         proj(n.x, n.y, n.z, n);
@@ -1283,10 +1382,10 @@ body{
     for (var o = 0; o < ornaments.length; o++) {
       var orn = ornaments[o];
       if (env > 0) {
-        var sp2 = env * (1.15 + orn.sr * 1.85);
-        proj(orn.x * (1 + sp2) + Math.cos(orn.sd) * env * 0.32,
-             orn.y + Math.sin(orn.sd) * env * 0.62,
-             orn.z * (1 + sp2) + Math.sin(orn.sd) * env * 0.32, orn);
+        var sp2 = env * (0.80 + orn.sr * 1.30);
+        proj(orn.x * (1 + sp2) + Math.cos(orn.sd) * env * 0.22,
+             orn.y + Math.sin(orn.sd) * env * 0.43,
+             orn.z * (1 + sp2) + Math.sin(orn.sd) * env * 0.22, orn);
       } else {
         proj(orn.x, orn.y, orn.z, orn);
       }
@@ -1303,16 +1402,16 @@ body{
     for (var g = 0; g < allGifts.length; g++) {
       var gift = allGifts[g];
       if (gift.opened && gift.openAnim > 0.52) continue;
-      var spawn = clamp((intro - 0.60 - gift.spawnDelay * 0.16) / 0.22, 0, 1);
+      var spawn = clamp((sweepH() - gift.hgt - 0.01) / 0.09, 0, 1);
       if (spawn <= 0) continue;               /* 还没轮到它：别在树心留一坨 */
       var k = easeOutCubic(spawn);
       var gy = gift.y * k + Math.sin(t * 0.75 + gift.bob) * gift.bobAmp;
       var gx = gift.x * k, gz = gift.z * k;
       if (env > 0) {
-        var sm = env * gift.sm;
+        var sm = env * gift.sm * 0.7;          /* 飞散范围收到七成 */
         gx += gift.sdx * sm;
         gz += gift.sdz * sm;
-        gy += gift.sdy * sm + (gift.ground ? env * 0.30 : 0);
+        gy += gift.sdy * sm + (gift.ground ? env * 0.21 : 0);
       }
       proj(gx, gy, gz, gift);
       gift.wx = gx; gift.wy = gy; gift.wz = gz;
@@ -1341,9 +1440,10 @@ body{
       if (it.kind === 'n') {
         if (it.reveal <= 0) continue;
         var depth = 0.28 + 0.72 * (0.5 + it.rz / (2 * R));
-        var size = it.size * treeH * it.persp * 2.56;
-        var shellA = 0.40 + 0.60 * clamp(it.radRel, 0, 1);
-        ctx.globalAlpha = clamp(depth, 0, 1) * it.reveal * 0.74 * it.alpha * shellA;
+        var size = it.size * treeH * it.persp * 2.82;
+        var shellA = 0.46 + 0.54 * clamp(it.radRel, 0, 1);
+        /* 破碎前针叶是"实体"的：不吃半透明，也不靠中心光晕透出来 */
+        ctx.globalAlpha = clamp(depth, 0, 1) * it.reveal * 0.98 * it.alpha * shellA;
         ctx.drawImage(it.spr, it.sx - size / 2, it.sy - size / 2, size, size);
       } else if (it.kind === 'g') {
         drawGift(it, t);
@@ -1602,8 +1702,8 @@ body{
       g2.fill();
     }
     starSpr = c;
-    /* 会闪的十几颗：每帧叠加，让星星一直在轻微呼吸 */
-    for (var k = 0; k < 16 && starPts.length; k++) {
+    /* 会闪的亮点：取轮廓和内部各一半，闪起来才看得清星形 */
+    for (var k = 0; k < 34 && starPts.length; k++) {
       starTw.push(starPts[Math.floor(Math.random() * starPts.length)]);
     }
   })();
@@ -1616,38 +1716,45 @@ body{
     var rz2 = py2 * cam.sinP + pz * cam.cosP;
     var p = cam.effDist / (cam.effDist - rz2);
     var sx = cx, sy = cy - ry * treeH * p;
-    var base = 0.064 * treeH * p * (1 + 0.03 * Math.sin(t * 1.7));
+    var base = 0.068 * treeH * p * (1 + 0.02 * Math.sin(t * 1.7));
+    /* 整颗星忽明忽灭：幅度拉到 0.5→1，比原来明显得多 */
+    var blink = 0.50 + 0.50 * Math.pow(0.5 + 0.5 * Math.sin(t * 1.45), 0.65);
 
     ctx.globalCompositeOperation = 'lighter';
 
-    /* 光晕：把星顶的亮度顶起来 */
-    var halo = base * 6.2;
-    ctx.globalAlpha = 0.62 * app * (0.86 + 0.14 * Math.sin(t * 2.4));
+    /* 光晕收小、压暗：亮度不再盖住轮廓 */
+    var halo = base * 4.0;
+    ctx.globalAlpha = 0.34 * app * blink;
     ctx.drawImage(SPR.gold, sx - halo / 2, sy - halo / 2, halo, halo);
-    var halo2 = base * 2.8;
-    ctx.globalAlpha = 0.9 * app;
-    ctx.drawImage(SPR.gold, sx - halo2 / 2, sy - halo2 / 2, halo2, halo2);
 
-    /* 粒子星本体 */
-    var sc = base * 1.06;               /* 贴图里的星半径是 0.94×半宽，这里换算成 base */
-    ctx.globalAlpha = app * (0.86 + 0.10 * Math.sin(t * 2.2));
+    /* 星形本身的粒子和轮廓 */
     ctx.save();
     ctx.translate(sx, sy);
-    ctx.rotate(Math.sin(t * 0.5) * 0.03 + 0.02);
-    ctx.drawImage(starSpr, -sc, -sc, sc * 2, sc * 2);
-    ctx.restore();
+    ctx.rotate(Math.sin(t * 0.45) * 0.022);
 
-    /* 十几颗会呼吸的亮点，星星因此一直在闪 */
-    var dot = Math.max(1.8, base * 0.05);
+    var sc = base * 1.0;                 /* 贴图里的星半径是 0.94×半宽 */
+    ctx.globalAlpha = app * (0.56 + 0.44 * blink);
+    ctx.drawImage(starSpr, -sc, -sc, sc * 2, sc * 2);
+
+    /* 勾一圈细亮线，五角星轮廓清晰可辨 */
+    ctx.strokeStyle = 'rgba(255,244,216,' + (0.26 + 0.52 * blink) + ')';
+    ctx.lineWidth = Math.max(1.0, base * 0.05);
+    starPath(ctx, 0, 0, base * 1.04, 0);
+    ctx.stroke();
+
+    /* 会闪的亮点：明暗差拉大，星星一直在眨眼 */
+    var dot = Math.max(1.9, base * 0.058);
     for (var i = 0; i < starTw.length; i++) {
       var q2 = starTw[i];
-      var tw = 0.5 + 0.5 * Math.sin(t * (2.4 + q2.sp) + q2.ph);
-      ctx.globalAlpha = app * q2.a * (0.35 + 0.65 * tw);
+      var tw = 0.5 + 0.5 * Math.sin(t * (2.2 + q2.sp * 1.4) + q2.ph);
+      var fade = tw * tw;                       /* 暗得更久、亮得更突然 */
+      ctx.globalAlpha = app * (0.08 + 0.92 * fade) * (0.5 + 0.5 * q2.a);
       ctx.fillStyle = 'rgba(255,252,236,1)';
       ctx.beginPath();
-      ctx.arc(sx + q2.x * base, sy + q2.y * base, dot * q2.s * (0.55 + 0.75 * tw), 0, Math.PI * 2);
+      ctx.arc(q2.x * base, q2.y * base, dot * q2.s * (0.45 + 0.85 * fade), 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
 
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -1752,6 +1859,95 @@ body{
     ctx.globalAlpha = 1;
   }
 
+  /* ================= 破碎时飘在空中的亮光粒子 ================= */
+  var floatSparks = [];
+  (function buildFloatSparks() {
+    for (var i = 0; i < 120; i++) {
+      floatSparks.push({
+        a: Math.random() * Math.PI * 2,
+        rr: 0.10 + Math.random() * 0.80,
+        hh: -0.62 + Math.random() * 1.28,
+        sz: 0.0055 + Math.random() * 0.0105,
+        ph: Math.random() * Math.PI * 2,
+        sp: 0.7 + Math.random() * 1.5,
+        drift: (Math.random() - 0.5) * 0.6,
+        spr: Math.random() < 0.42 ? SPR.spark
+             : (Math.random() < 0.62 ? SPR.snow : SPR.gold)
+      });
+    }
+  })();
+  var fsTmp = { sx: 0, sy: 0, rz: 0, p: 1 };
+
+  /* 炸出来、然后停在空中，跟着镜头一起转 */
+  function drawFloatSparks(t) {
+    var lvl = shatter.level;
+    if (lvl < 0.02) return;
+    var vis = clamp((lvl - 0.04) / 0.30, 0, 1);
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < floatSparks.length; i++) {
+      var s = floatSparks[i];
+      var ang = s.a + t * 0.16 * (1 + s.drift);
+      var rad = s.rr * 0.44 + lvl * 0.22;
+      var hh = s.hh + lvl * (0.14 + s.rr * 0.22) + Math.sin(t * 0.7 + s.ph) * 0.010;
+      proj(Math.cos(ang) * rad, hh, Math.sin(ang) * rad, fsTmp);
+      var size = s.sz * treeH * fsTmp.p * 6.4;
+      var tw = 0.5 + 0.5 * Math.sin(t * s.sp * 2.2 + s.ph);
+      ctx.globalAlpha = vis * (0.22 + 0.58 * tw);
+      ctx.drawImage(s.spr, fsTmp.sx - size / 2, fsTmp.sy - size / 2, size, size);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /* ================= 破碎时：照片自己打开，始终面向屏幕 ================= */
+  function drawPhotoCards(t) {
+    var lvl = shatter.level;
+    if (lvl < 0.12) return;
+    var a = clamp((lvl - 0.12) / 0.22, 0, 1);
+    for (var i = 0; i < photoGifts.length; i++) {
+      var g = photoGifts[i];
+      if (!photos[g.photoIdx]) continue;
+      var w = clamp(g.s * treeH * g.persp * 4.6, 30, 136);
+      var hh = w * 1.16;
+      var tilt = Math.sin(t * 0.55 + g.bob) * 0.05;
+      g.cardW = w;
+      g.hitR = Math.max(26, w * 0.62);
+
+      ctx.save();
+      ctx.translate(g.sx, g.sy);
+      ctx.rotate(tilt);
+      ctx.globalAlpha = a;
+
+      /* 背后一圈柔光 + 可点的金环 */
+      ctx.globalCompositeOperation = 'lighter';
+      var gl = w * 1.55;
+      ctx.globalAlpha = a * (0.26 + 0.16 * Math.sin(t * 2.0 + g.bob));
+      ctx.drawImage(SPR.gold, -gl / 2, -gl / 2, gl, gl);
+      ctx.strokeStyle = 'rgba(255,226,170,' + (a * (0.45 + 0.30 * Math.sin(t * 2.2 + g.bob))) + ')';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, w * 0.82, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+
+      /* 相纸 + 照片 */
+      ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(248,245,238,0.97)';
+      ctx.fillRect(-w / 2, -hh / 2, w, hh);
+      var pad = Math.max(3, w * 0.05);
+      var bw = w - pad * 2, bh = hh - pad * 2;
+      var im = photoImgs[g.photoIdx];
+      if (im && im.naturalWidth) {
+        var sc2 = Math.min(bw / im.naturalWidth, bh / im.naturalHeight);
+        var dw = im.naturalWidth * sc2, dh = im.naturalHeight * sc2;
+        ctx.drawImage(im, -dw / 2, -hh / 2 + pad + (bh - dh) / 2, dw, dh);
+      }
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   /* ================= 组合渲染 ================= */
   function renderFrame() {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -1770,6 +1966,8 @@ body{
 
     drawTreeAndGifts(time);
     drawGarland(time);
+    drawFloatSparks(time);
+    drawPhotoCards(time);
 
     ctx.globalCompositeOperation = 'lighter';
     drawSnow(false);
@@ -1832,6 +2030,16 @@ body{
       if (g.opened && g.openAnim < 1) g.openAnim += dt;
     }
 
+    /* 破碎时照片一律是"打开"状态；复原之后盒子再合上 */
+    for (var pg2 = 0; pg2 < photoGifts.length; pg2++) {
+      var pg = photoGifts[pg2];
+      if (shatter.level > 0.10) {
+        if (!pg.opened) { pg.opened = true; pg.openAnim = 0; }
+      } else if (shatter.level < 0.05 && !photoOpen) {
+        pg.opened = false; pg.openAnim = 0;
+      }
+    }
+
     /* 破碎 / 复原的平滑过渡：炸开快、收回慢 */
     if (shatter.level !== shatter.target) {
       var rate = shatter.target > shatter.level ? 7.0 : 4.2;
@@ -1846,7 +2054,9 @@ body{
       if (Math.abs(spinYawVel) < 0.015) spinYawVel = 0;
     }
 
-    if (!pointerDown) targetYaw += autoSpin * dt;
+    /* 看照片时整棵树停转 */
+    if (photoOpen) spinYawVel = 0;
+    if (!pointerDown && !photoOpen) targetYaw += autoSpin * dt;
     cam.yaw += (targetYaw - cam.yaw) * Math.min(1, dt * (spinYawVel !== 0 ? 8.5 : 6));
     cam.pitch += (targetPitch - cam.pitch) * Math.min(1, dt * 6);
     cam.dist += (targetDist - cam.dist) * Math.min(1, dt * 5);
@@ -1869,9 +2079,11 @@ body{
 
   function giftAt(x, y) {
     var best = null, bestD = 1e9;
+    var shattered = shatter.level > 0.12;
     for (var i = 0; i < photoGifts.length; i++) {
       var g = photoGifts[i];
-      if (g.opened || g.grow < 0.6) continue;
+      if (g.opened && !shattered) continue;      /* 破碎时"打开"的相纸也能点 */
+      if (!shattered && g.grow < 0.6) continue;
       var dx = x - g.sx, dy = y - g.sy;
       var d = Math.sqrt(dx * dx + dy * dy);
       if (d < g.hitR && d < bestD) { bestD = d; best = g; }
@@ -2008,22 +2220,27 @@ body{
     el._t = setTimeout(function () { el.classList.remove('on'); }, 1300);
   }
 
-  /* 先让礼盒真的"打开"（盒身放大淡出 + 光涌出来），照片随后才飞出来 */
+  /* 先让礼盒真的"打开"（盒身放大淡出 + 光涌出来），照片随后才飞出来；
+     破碎状态下照片本来就是打开的相纸，点它直接放大 */
   function openPhoto(g) {
     if (!photos[g.photoIdx]) return;
     if (photoOpen) return;
     photoOpen = true;
     pendingPhoto = g;
     openSrcX = g.sx; openSrcY = g.sy;
+    spinYawVel = 0;
 
-    g.opened = true;
-    g.openAnim = 0;
-    spawnShards(g.sx, g.sy - g.hitR * 0.25, shadeRGB(g.col, 0.92), 18);
-    spawnShards(g.sx, g.sy - g.hitR * 0.45, '#ffe3ae', 16);
-    spawnShards(g.sx, g.sy - g.hitR * 0.20, '#fff6e2', 8);
+    var shattered = shatter.level > 0.12;
+    if (!shattered) {
+      g.opened = true;
+      g.openAnim = 0;
+      spawnShards(g.sx, g.sy - g.hitR * 0.25, shadeRGB(g.col, 0.92), 18);
+      spawnShards(g.sx, g.sy - g.hitR * 0.45, '#ffe3ae', 16);
+      spawnShards(g.sx, g.sy - g.hitR * 0.20, '#fff6e2', 8);
+    }
 
     if (cardTimer) clearTimeout(cardTimer);
-    cardTimer = setTimeout(function () { cardTimer = 0; showCard(); }, 300);
+    cardTimer = setTimeout(function () { cardTimer = 0; showCard(); }, shattered ? 90 : 300);
   }
 
   function showCard() {
@@ -2066,9 +2283,11 @@ body{
       pview.classList.remove('on');
       pview.style.opacity = '';
       pcard.style.opacity = '';
+      /* 破碎状态下照片保持"打开"，复原之后才合上盒子 */
+      var shattered = shatter.level > 0.12;
       for (var i = 0; i < photoGifts.length; i++) {
-        photoGifts[i].opened = false;
-        photoGifts[i].openAnim = 0;
+        photoGifts[i].opened = shattered;
+        if (!shattered) photoGifts[i].openAnim = 0;
       }
     }, 340);
   }
@@ -2101,13 +2320,16 @@ body{
   }
   if (replayBtn) replayBtn.addEventListener('click', replayIntro);
 
-  /* ================= 照片菜单 ================= */
+  /* ================= 圣诞布置（右侧折叠页） ================= */
   var slotsEl = document.getElementById('slots');
   var fileInput = document.getElementById('fileInput');
   var albumCount = document.getElementById('albumCount');
   var albumTip = document.getElementById('albumTip');
-  var panel = document.getElementById('albumPanel');
-  var pendingSlot = 0;
+  var panel = document.getElementById('decoPanel');
+  var decoTab = document.getElementById('decoTab');
+  var giftRange = document.getElementById('giftRange');
+  var giftNumEl = document.getElementById('giftNum');
+  var pendingSlot = 0, batchMode = false;
 
   function buildSlots() {
     slotsEl.innerHTML = '';
@@ -2124,6 +2346,7 @@ body{
       var slot = e.target.closest ? e.target.closest('.slot') : null;
       if (!slot) return;
       e.preventDefault();
+      batchMode = false;
       pendingSlot = parseInt(slot.dataset.i, 10);
       fileInput.value = '';
       fileInput.click();
@@ -2141,6 +2364,7 @@ body{
       }
       var slot = e.target.closest ? e.target.closest('.slot') : null;
       if (!slot) return;
+      batchMode = false;
       pendingSlot = parseInt(slot.dataset.i, 10);
       fileInput.value = '';
       fileInput.click();
@@ -2165,61 +2389,117 @@ body{
       }
     }
     albumCount.textContent = filled + '/15';
-    albumTip.textContent = '已用 ' + filled + ' / 15';
+    if (albumTip) albumTip.textContent = '已用 ' + filled + ' / 15';
     document.getElementById('legendText').innerHTML = filled === 0
-      ? '拖动旋转 &nbsp;&middot;&nbsp; 长按树身碎开 / 再长按复原 &nbsp;&middot;&nbsp; 先去<b>照片菜单</b>放入照片，礼物才会藏起它们'
+      ? '拖动旋转 &nbsp;&middot;&nbsp; 长按树身碎开 / 再长按复原 &nbsp;&middot;&nbsp; 右侧<b>圣诞布置</b>里放入照片，礼物才会藏起它们'
       : '拖动旋转 &nbsp;&middot;&nbsp; 长按树身碎开 / 再长按复原 &nbsp;&middot;&nbsp; 点击<b>发光</b>的礼物拆照片';
   }
 
-  function compressAndStore(file, idx) {
-    if (!file || !/^image\//.test(file.type)) return;
-    var url = URL.createObjectURL(file);
-    var img = new Image();
-    img.onload = function () {
-      var maxEdge = 900;
-      var scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
-      var w = Math.round(img.width * scale) || 1;
-      var h = Math.round(img.height * scale) || 1;
-      var c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      var g2 = c.getContext('2d');
-      g2.drawImage(img, 0, 0, w, h);
-      var data = c.toDataURL('image/jpeg', 0.78);
-      URL.revokeObjectURL(url);
-      photos[idx] = data;
-      var im = new Image();
-      im.src = data;
-      photoImgs[idx] = im;
+  /* 一张图压缩成 dataURL（批量添加时 15 张也不会撑爆 localStorage） */
+  function compressToPhoto(file, idx) {
+    return new Promise(function (resolve) {
+      if (!file || !/^image\//.test(file.type)) { resolve(false); return; }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var maxEdge = 820;
+        var scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
+        var w = Math.round(img.width * scale) || 1;
+        var h = Math.round(img.height * scale) || 1;
+        var c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        var g2 = c.getContext('2d');
+        g2.drawImage(img, 0, 0, w, h);
+        var data = c.toDataURL('image/jpeg', 0.75);
+        URL.revokeObjectURL(url);
+        photos[idx] = data;
+        var im = new Image();
+        im.src = data;
+        photoImgs[idx] = im;
+        resolve(true);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(false); };
+      img.src = url;
+    });
+  }
+
+  function nextEmptySlot(from) {
+    for (var i = from; i < 15; i++) if (!photos[i]) return i;
+    for (var j = 0; j < from; j++) if (!photos[j]) return j;
+    return -1;
+  }
+
+  /* 一次可以选到 15 张：批量模式按空位顺序往里填 */
+  function addFiles(list) {
+    var files = [];
+    for (var i = 0; i < list.length && files.length < 15; i++) {
+      if (/^image\//.test(list[i].type)) files.push(list[i]);
+    }
+    if (!files.length) { showToast('没选到图片'); return; }
+    var chain = Promise.resolve(), added = 0, full = 0;
+    files.forEach(function (f) {
+      chain = chain.then(function () {
+        var idx = batchMode ? nextEmptySlot(0) : pendingSlot;
+        if (idx < 0) { full++; return; }
+        return compressToPhoto(f, idx).then(function (ok) {
+          if (ok) { added++; pendingSlot = idx + 1; }
+        });
+      });
+    });
+    chain.then(function () {
       savePhotos();
       refreshSlots();
       buildPhotoGifts();
-    };
-    img.onerror = function () { URL.revokeObjectURL(url); };
-    img.src = url;
+      showToast(full ? '已加入 ' + added + ' 张，位置不够了' : '已加入 ' + added + ' 张照片');
+      batchMode = false;
+    });
   }
 
   fileInput.addEventListener('change', function () {
-    if (fileInput.files && fileInput.files[0]) compressAndStore(fileInput.files[0], pendingSlot);
+    var fl = fileInput.files;
+    if (fl && fl.length) addFiles(Array.prototype.slice.call(fl));
+    fileInput.value = '';
   });
 
-  /* 菜单按钮：点一下开面板；点右上角 × 收起成小圆标 */
-  var albumBtn = document.getElementById('albumBtn');
-  document.getElementById('albumCollapse').addEventListener('click', function (e) {
-    e.stopPropagation();
-    panel.classList.remove('open');
-    albumBtn.classList.add('collapsed');
+  /* 树下礼物数量 */
+  function syncGiftUI() {
+    if (giftRange) giftRange.value = String(groundCount);
+    if (giftNumEl) giftNumEl.textContent = String(groundCount);
+  }
+  if (giftRange) {
+    giftRange.addEventListener('input', function () {
+      groundCount = clamp(parseInt(giftRange.value, 10) || 36, 8, 60);
+      groundUserSet = true;
+      if (giftNumEl) giftNumEl.textContent = String(groundCount);
+      buildGroundGifts();
+      buildPhotoGifts();
+    });
+    /* 松手才写进本地存储，避免浏览器还原表单值时误把数量改掉 */
+    giftRange.addEventListener('change', function () {
+      try { localStorage.setItem(GROUND_KEY, String(groundCount)); } catch (e) { /* 忽略 */ }
+    });
+  }
+
+  /* 面板开合：收起时右侧只剩一个箭头 */
+  function setPanel(open) {
+    panel.classList.toggle('open', open);
+    decoTab.classList.toggle('open', open);
+  }
+  if (decoTab) decoTab.addEventListener('click', function () { setPanel(true); });
+  document.getElementById('panelClose').addEventListener('click', function () { setPanel(false); });
+  document.getElementById('pickMany').addEventListener('click', function () {
+    batchMode = true;
+    pendingSlot = 0;
+    fileInput.value = '';
+    fileInput.click();
   });
-  albumBtn.addEventListener('click', function () {
-    if (albumBtn.classList.contains('collapsed')) {
-      albumBtn.classList.remove('collapsed');
-      panel.classList.add('open');
-      return;
-    }
-    panel.classList.toggle('open');
-  });
-  document.getElementById('panelClose').addEventListener('click', function () {
-    panel.classList.remove('open');
-  });
+
+  /* 操作指南 */
+  var guideEl = document.getElementById('guide');
+  document.getElementById('guideBtn').addEventListener('click', function () { guideEl.classList.add('on'); });
+  document.getElementById('guideClose').addEventListener('click', function () { guideEl.classList.remove('on'); });
+  guideEl.addEventListener('click', function (e) { if (e.target === guideEl) guideEl.classList.remove('on'); });
+  syncGiftUI();
 
   /* 左下说明条：可叉掉（本次浏览内隐藏，刷新即恢复） */
   var legendEl = document.getElementById('legend');
@@ -2507,6 +2787,7 @@ body{
   window.addEventListener('resize', resize);
 
   resize();
+  syncGiftUI();
   tickCountdown();
   setInterval(tickCountdown, 1000);
 
