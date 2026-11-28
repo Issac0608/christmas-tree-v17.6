@@ -918,7 +918,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var i, d;
     for (i = 0; i < groundDust.length; i++) {
       d = groundDust[i];
-      proj(d.x, d.y + env * 0.22, d.z, dustTmp);
+      /* 破碎时雪地保持原位，雪屑不跟着往上升 */
+      proj(d.x, d.y, d.z, dustTmp);
       d.p = dustTmp.p;
       d.sx = dustTmp.sx;
       d.sy = dustTmp.sy;
