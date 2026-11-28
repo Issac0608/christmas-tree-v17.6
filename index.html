@@ -166,7 +166,8 @@ body{
 
 /* ---------- 拆礼物看照片 ---------- */
 .pview{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
-  background:rgba(4,6,14,.72);backdrop-filter:blur(3px)}
+  background:radial-gradient(120% 90% at 50% 45%,rgba(6,10,20,.28) 0%,rgba(3,5,12,.62) 72%);
+  backdrop-filter:blur(1.4px)}
 .pview.on{display:flex}
 .card{
   position:relative;width:min(560px,80vw);max-height:82vh;
@@ -2696,7 +2697,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var pcard = document.getElementById('pcard');
   var pimg = document.getElementById('pimg');
   var pcapNo = document.getElementById('pcapNo');
-  var cardTimer = 0, pendingPhoto = null;
+  var cardTimer = 0, pendingPhoto = null, cardAnim = null;
   var openSrcX = 0, openSrcY = 0;
 
   function showToast(txt) {
@@ -2741,16 +2742,28 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
     var ox = openSrcX - window.innerWidth / 2;
     var oy = openSrcY - window.innerHeight / 2;
+    var START = 'translate(' + ox + 'px,' + oy + 'px) perspective(760px) rotateY(-12deg) rotate(-7deg) scale(.36)';
+    var END = 'translate(0px,0px) perspective(760px) rotateY(-360deg) rotate(0.8deg) scale(1)';
+    if (cardAnim) { cardAnim.cancel(); cardAnim = null; }
     pcard.style.transition = 'none';
-    pcard.style.transform = 'translate(' + ox + 'px,' + oy + 'px) perspective(820px) rotateY(-802deg) rotate(-11deg) scale(.34)';
-    pcard.style.opacity = '0.22';
+    pcard.style.transform = START;
+    pcard.style.opacity = '0.40';
     pview.style.opacity = '0';
-    void pcard.offsetWidth; /* 强制回排一次，让起始帧成为过渡基线 */
+    void pcard.offsetWidth; /* 让起始帧成为动画基线 */
 
-    pcard.style.transition = 'transform 1.15s cubic-bezier(.18,.82,.2,1), opacity .5s';
-    pcard.style.transform = 'translate(0px,0px) perspective(820px) rotateY(0deg) rotate(-1.2deg) scale(1)';
-    pcard.style.opacity = '1';
-    pview.style.transition = 'opacity .30s';
+    /* 参考站做法：相框被"抓"到镜头前——从球上的斜姿贴到屏幕中央、绕自身竖轴整圈翻转、放大、正对镜面 */
+    cardAnim = pcard.animate(
+      [{ transform: START, opacity: 0.40 }, { transform: END, opacity: 1 }],
+      { duration: 780, easing: 'ease-in-out', fill: 'both' }
+    );
+    cardAnim.onfinish = function () {
+      pcard.style.transition = 'none';
+      pcard.style.transform = END;
+      pcard.style.opacity = '1';
+      cardAnim.cancel();
+      cardAnim = null;
+    };
+    pview.style.transition = 'opacity .34s';
     pview.style.opacity = '1';
   }
 
@@ -2759,8 +2772,13 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     photoOpen = false;
     if (cardTimer) { clearTimeout(cardTimer); cardTimer = 0; }
     pendingPhoto = null;
-    pcard.style.transition = 'transform .38s ease-in, opacity .3s';
-    pcard.style.transform = 'translate(0px,26px) perspective(820px) rotateY(58deg) scale(.84)';
+    if (cardAnim) { cardAnim.cancel(); cardAnim = null; }
+    pcard.style.transition = 'none';
+    pcard.style.transform = 'translate(0px,0px) perspective(760px) rotateY(-360deg) rotate(0.8deg) scale(1)';
+    void pcard.offsetWidth;
+    pcard.style.transition = 'transform .62s ease-in-out, opacity .34s ease-in';
+    pcard.style.transform = 'translate(' + (openSrcX - window.innerWidth / 2) + 'px,' +
+      (openSrcY - window.innerHeight / 2) + 'px) perspective(760px) rotateY(-92deg) rotate(-6deg) scale(.36)';
     pcard.style.opacity = '0';
     pview.style.transition = 'opacity .34s';
     pview.style.opacity = '0';
@@ -2774,7 +2792,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         photoGifts[i].opened = shattered;
         if (!shattered) photoGifts[i].openAnim = 0;
       }
-    }, 340);
+    }, 640);
   }
 
   document.getElementById('pclose').addEventListener('click', closePhoto);
