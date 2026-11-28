@@ -2742,19 +2742,16 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var ox = openSrcX - window.innerWidth / 2;
     var oy = openSrcY - window.innerHeight / 2;
     pcard.style.transition = 'none';
-    pcard.style.transform = 'translate(' + ox + 'px,' + oy + 'px) perspective(820px) rotateY(-82deg) rotate(-11deg) scale(.34)';
-    pcard.style.opacity = '0.15';
+    pcard.style.transform = 'translate(' + ox + 'px,' + oy + 'px) perspective(820px) rotateY(-802deg) rotate(-11deg) scale(.34)';
+    pcard.style.opacity = '0.22';
     pview.style.opacity = '0';
+    void pcard.offsetWidth; /* 强制回排一次，让起始帧成为过渡基线 */
 
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        pcard.style.transition = 'transform .68s cubic-bezier(.2,.86,.24,1), opacity .34s';
-        pcard.style.transform = 'translate(0px,0px) perspective(820px) rotateY(0deg) rotate(-1.2deg) scale(1)';
-        pcard.style.opacity = '1';
-        pview.style.transition = 'opacity .30s';
-        pview.style.opacity = '1';
-      });
-    });
+    pcard.style.transition = 'transform 1.15s cubic-bezier(.18,.82,.2,1), opacity .5s';
+    pcard.style.transform = 'translate(0px,0px) perspective(820px) rotateY(0deg) rotate(-1.2deg) scale(1)';
+    pcard.style.opacity = '1';
+    pview.style.transition = 'opacity .30s';
+    pview.style.opacity = '1';
   }
 
   function closePhoto() {
