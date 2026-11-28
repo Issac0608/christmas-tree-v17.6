@@ -1489,14 +1489,25 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     for (var c2 = 0; c2 < treeLights.length; c2++) {
       var tl = treeLights[c2];
       if (env > 0) {
-        /* 彩灯跟针叶一起碎开，散到球壳上 */
-        shellDir(tl, 3.4);
-        var lrf = SPH_R * tl._rf;
-        var ltx = tl._ux * lrf, lty = SPH_CY + tl._uy * lrf, ltz = tl._uz * lrf;
+        /* 彩灯跟针叶一起碎开：每颗灯一个随机的球面方向 + 从球内到球外的随机半径，
+           再各自慢慢呼吸，才不会全挤在同一层壳上 */
+        if (tl._bx === undefined) {
+          var luy = Math.random() * 2 - 1;
+          var lph = Math.random() * Math.PI * 2;
+          var lrp = Math.sqrt(Math.max(0, 1 - luy * luy));
+          tl._bx = Math.cos(lph) * lrp;
+          tl._by = luy;
+          tl._bz = Math.sin(lph) * lrp;
+          tl._br = 0.86 + Math.random() * 0.90;
+          tl._bp = Math.random() * Math.PI * 2;
+          tl._bs = 0.30 + Math.random() * 0.55;
+        }
+        var lbr = SPH_R * tl._br * (1 + 0.07 * Math.sin(t * tl._bs + tl._bp));
+        var ltx = tl._bx * lbr, lty = SPH_CY + tl._by * lbr, ltz = tl._bz * lbr;
         proj(tl.x + (ltx - tl.x) * env,
              tl.y + (lty - tl.y) * env,
              tl.z + (ltz - tl.z) * env, tl);
-        tl.soft = 1 - 0.62 * clamp((tl._rf - SPH_SOFT0) / (1 - SPH_SOFT0), 0, 1);
+        tl.soft = 0.88;
       } else {
         tl.soft = 1;
         proj(tl.x, tl.y, tl.z, tl);
@@ -1522,13 +1533,13 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           gift._sx = Math.cos(pph) * rrp;
           gift._sy = uu;
           gift._sz = Math.sin(pph) * rrp;
-          gift._sr = 1.00 + Math.random() * 0.24;
+          gift._sr = 1.02 + Math.random() * 0.62;
         }
         var orb = t * gift.ringSpd + gift.ringA0;
         var gca = Math.cos(orb), gsa = Math.sin(orb);
         var gvx = gift._sx * gca - gift._sz * gsa;
         var gvz = gift._sx * gsa + gift._sz * gca;
-        var gR = SPH_R * gift._sr;
+        var gR = SPH_R * gift._sr * (1 + 0.06 * Math.sin(t * (0.36 + gift.ringSpd * 4) + gift.ringA0));
         var gtx = gvx * gR;
         var gtz = gvz * gR;
         var gty = SPH_CY + gift._sy * gR;
