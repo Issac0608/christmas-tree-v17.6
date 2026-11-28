@@ -170,14 +170,20 @@ body{
 .pview.on{display:flex}
 .card{
   position:relative;width:min(560px,80vw);max-height:82vh;
-  background:#f7f4ec;padding:14px 14px 0;border-radius:2px;
-  box-shadow:0 40px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.14);
+  background:linear-gradient(135deg,#FFF2CC 0%,#F0CE8E 32%,#CD9E58 68%,#9A7038 100%);
+  padding:18px 18px 0;border-radius:4px;
+  border:1px solid rgba(255,244,210,.75);
+  box-shadow:0 40px 90px rgba(0,0,0,.62),0 0 62px rgba(255,203,126,.32),
+             inset 0 1px 0 rgba(255,252,236,.85),inset 0 -1px 0 rgba(96,62,24,.55);
   transform-origin:center;opacity:1;transition:transform .5s cubic-bezier(.19,.9,.28,1),opacity .35s;
 }
-.card img{display:block;width:100%;max-height:calc(82vh - 76px);object-fit:contain;background:#0d1526}
+.card img{
+  display:block;width:100%;max-height:calc(82vh - 96px);object-fit:contain;background:#0d1526;
+  box-shadow:0 0 0 1px rgba(255,238,196,.75),0 0 0 4px rgba(120,80,32,.35);
+}
 .card .cap{display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:11px 4px 13px;font-size:11.5px;letter-spacing:.16em;color:#5b5348;font-weight:400}
-.card .cap span:last-child{color:#9b9184;font-size:10.5px}
+  padding:12px 4px 14px;font-size:11.5px;letter-spacing:.16em;color:#4C3413;font-weight:500}
+.card .cap span:last-child{color:#5B4420;font-size:10.5px}
 .pclose{position:absolute;top:26px;right:26px;padding:8px 14px;border:1px solid rgba(255,255,255,.22);
   background:rgba(6,10,20,.4);color:rgba(244,247,255,.8);cursor:pointer;
   font-family:"Noto Serif SC",serif;font-size:11.5px;letter-spacing:.16em;z-index:32}
@@ -594,6 +600,14 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       sdx: Math.cos(ang0), sdz: Math.sin(ang0),
       sdy: isGround ? (0.18 + Math.random() * 0.38) : (0.10 + Math.random() * 0.42),
       sm: isGround ? (0.85 + Math.random() * 1.00) : (0.62 + Math.random() * 0.78),
+      /* 破碎后绕着球面转的环：纬度取几道固定带，才像"星环" */
+      ringLat: (isGround
+                ? [-0.34, -0.06, 0.22][Math.floor(Math.random() * 3)]
+                : [0.14, 0.44, 0.74, 0.94][Math.floor(Math.random() * 4)])
+               + (Math.random() - 0.5) * 0.05,
+      ringA0: Math.random() * Math.PI * 2,
+      ringSpd: (isGround ? 0.045 : 0.065) * (Math.random() < 0.5 ? 1 : -1),
+      ringRad: (isGround ? 0.90 : 0.96) + Math.random() * 0.06,
       rz: 0, sx: 0, sy: 0, persp: 1, hitR: 0,
       /* 每帧实际画出来的位置（含出现动画 / 破碎位移），盒子本体也照它来画 */
       wx: x, wy: y, wz: z
@@ -658,6 +672,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       var rad = radiusAt(clamp(yy + 0.5, 0, 1)) + 0.042 + (k % 3) * 0.022;
       var g = makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), 0.030 + (k % 3) * 0.004, true, 'orbit');
       g.photoIdx = idx;
+      /* 照片分三道纬线挂在球面上，像星环一样绕 */
+      var band = k % 3, perBand = Math.ceil(filled.length / 3);
+      g.ringLat = [-0.10, 0.34, 0.70][band] + (Math.random() - 0.5) * 0.05;
+      g.ringA0 = (Math.floor(k / 3) / perBand) * Math.PI * 2 + band * 0.55;
+      g.ringSpd = 0.034 * (band % 2 === 0 ? 1 : -1);
+      g.ringRad = 1.01 + band * 0.032;
       g.bobAmp = 0.010 + Math.random() * 0.010;
       photoGifts.push(g);
     }
@@ -986,8 +1006,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   function updateCamMatrix() {
     cam.sinY = Math.sin(cam.yaw); cam.cosY = Math.cos(cam.yaw);
     cam.sinP = Math.sin(cam.pitch); cam.cosP = Math.cos(cam.pitch);
-    /* 破碎时相机后撤，让碎片铺开的范围更宏大 */
-    cam.effDist = cam.dist + shatter.level * 0.21;
+    /* 破碎时相机后撤：让球形星环整颗落在画面里 */
+    cam.effDist = cam.dist + shatter.level * 0.48;
   }
 
   function proj(x, y, z, out) {
@@ -1200,7 +1220,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     }
 
     ctx.save();
-    ctx.globalAlpha = clamp(1 - env * 0.80, 0.20, 1) * bodyFade;
+    ctx.globalAlpha = clamp(1 - env * 1.55, 0.0, 1) * bodyFade;
     ctx.beginPath();
     for (var i = 0; i <= steps; i++) {
       var t1 = 1 - i / steps;
@@ -1293,7 +1313,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       ctx.rect(-W * 0.2, bsY - treeH * 0.008, W * 1.4, H * 2 + treeH);
       ctx.clip();
     }
-    ctx.globalAlpha = clamp(1 - env * 0.6, 0.25, 1);
+    ctx.globalAlpha = clamp(1 - env * 1.70, 0.0, 1);
     for (var k = 0; k < brList.length; k++) {
       var it = brList[k];
       var near = 0.55 + 0.45 * (0.5 + it.z / (2 * R));
@@ -1315,6 +1335,29 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
 
   var renderRefs = [];
+
+  /* ================= 破碎后的"球形星环" ================= */
+  /* 半径 0.585 个归一化单位 ≈ 1.15 倍树高（直径"稍大于树高"）；
+     最外圈粒子渐隐，球体边界不做硬边 */
+  var SPH_R = 0.620, SPH_CY = -0.02, SPH_SOFT0 = 0.76;
+
+  /* 给每个粒子一个球面方向 + 壳层半径（只算一次，结果缓存在对象上） */
+  function shellDir(o, salt) {
+    if (o._ux !== undefined) return o;
+    var sd = o.sd || 0, sr = o.sr || 0, hh = o.h || 0;
+    var uy = Math.sin(hh * 6.9 + sr * 2.4);
+    var th = sd * 3.3 + salt + sr * 1.9;
+    var rr = Math.sqrt(Math.max(0, 1 - uy * uy));
+    var ox = o.x, oy = o.y - SPH_CY, oz = o.z;
+    var ol = Math.sqrt(ox * ox + oy * oy + oz * oz) || 1;
+    var bx = Math.cos(th) * rr * 0.74 + ox / ol * 0.26;
+    var by = uy * 0.74 + oy / ol * 0.26;
+    var bz = Math.sin(th) * rr * 0.74 + oz / ol * 0.26;
+    var bl = Math.sqrt(bx * bx + by * by + bz * bz) || 1;
+    o._ux = bx / bl; o._uy = by / bl; o._uz = bz / bl;
+    o._rf = 0.66 + 0.34 * Math.pow(Math.random(), 0.5);   /* 壳层有厚度，边界才柔和 */
+    return o;
+  }
 
   function easeInOutCubic(k) {
     return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
@@ -1365,15 +1408,17 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     for (var i = 0; i < needles.length; i++) {
       var n = needles[i];
       if (env > 0) {
-        /* 破碎幅度整体收到原来的七成 */
-        var sp = env * (1.02 + n.sr * 1.86);
-        var ang = env * (0.85 + n.sr * 0.65) * (n.sd > Math.PI ? -1 : 1);
-        var ca = Math.cos(ang), sa = Math.sin(ang);
-        var rx0 = (n.x * ca - n.z * sa) * (1 + sp) + Math.cos(n.sd) * env * 0.29 * n.sr;
-        var rz0 = (n.x * sa + n.z * ca) * (1 + sp) + Math.sin(n.sd) * env * 0.29 * n.sr;
-        var ry0 = n.y + Math.sin(n.sd) * env * 0.60 * n.sr + env * 0.07 * (n.sr - 0.5);
+        /* 针叶飞到球壳上：方向取了"随机球面 + 一点点原方向"，半径带厚度 */
+        shellDir(n, 0.7);
+        var nr = SPH_R * n._rf;
+        var ntx = n._ux * nr, nty = SPH_CY + n._uy * nr, ntz = n._uz * nr;
+        var rx0 = n.x + (ntx - n.x) * env;
+        var rz0 = n.z + (ntz - n.z) * env;
+        var ry0 = n.y + (nty - n.y) * env;
+        n.soft = 1 - 0.42 * clamp((n._rf - SPH_SOFT0) / (1 - SPH_SOFT0), 0, 1);
         proj(rx0, ry0, rz0, n);
       } else {
+        n.soft = 1;
         proj(n.x, n.y, n.z, n);
       }
       n.reveal = revealAlpha(n.h);
@@ -1382,11 +1427,15 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     for (var o = 0; o < ornaments.length; o++) {
       var orn = ornaments[o];
       if (env > 0) {
-        var sp2 = env * (0.80 + orn.sr * 1.30);
-        proj(orn.x * (1 + sp2) + Math.cos(orn.sd) * env * 0.22,
-             orn.y + Math.sin(orn.sd) * env * 0.43,
-             orn.z * (1 + sp2) + Math.sin(orn.sd) * env * 0.22, orn);
+        shellDir(orn, 2.1);
+        var orf = SPH_R * (0.90 + 0.16 * orn._rf);
+        var otx = orn._ux * orf, oty = SPH_CY + orn._uy * orf, otz = orn._uz * orf;
+        proj(orn.x + (otx - orn.x) * env,
+             orn.y + (oty - orn.y) * env,
+             orn.z + (otz - orn.z) * env, orn);
+        orn.soft = 1 - 0.34 * clamp((orn._rf - SPH_SOFT0) / (1 - SPH_SOFT0), 0, 1);
       } else {
+        orn.soft = 1;
         proj(orn.x, orn.y, orn.z, orn);
       }
       orn.reveal = revealAlpha(orn.h);
@@ -1408,10 +1457,16 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       var gy = gift.y * k + Math.sin(t * 0.75 + gift.bob) * gift.bobAmp;
       var gx = gift.x * k, gz = gift.z * k;
       if (env > 0) {
-        var sm = env * gift.sm * 0.7;          /* 飞散范围收到七成 */
-        gx += gift.sdx * sm;
-        gz += gift.sdz * sm;
-        gy += gift.sdy * sm + (gift.ground ? env * 0.21 : 0);
+        /* 礼物贴着球面排成几道"星环"，各自慢慢公转 */
+        var orb = t * gift.ringSpd + gift.ringA0;
+        var lat = gift.ringLat;
+        var rrg = SPH_R * gift.ringRad * Math.cos(lat);
+        var gtx = Math.cos(orb) * rrg;
+        var gtz = Math.sin(orb) * rrg;
+        var gty = SPH_CY + SPH_R * gift.ringRad * Math.sin(lat);
+        gx += (gtx - gx) * env;
+        gz += (gtz - gz) * env;
+        gy += (gty - gy) * env;
       }
       proj(gx, gy, gz, gift);
       gift.wx = gx; gift.wy = gy; gift.wz = gz;
@@ -1442,6 +1497,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         var depth = 0.28 + 0.72 * (0.5 + it.rz / (2 * R));
         var size = it.size * treeH * it.persp * 2.82;
         var shellA = 0.46 + 0.54 * clamp(it.radRel, 0, 1);
+        if (env > 0) shellA *= (it.soft === undefined ? 1 : it.soft);
         /* 破碎前针叶是"实体"的：不吃半透明，也不靠中心光晕透出来 */
         ctx.globalAlpha = clamp(depth, 0, 1) * it.reveal * 0.98 * it.alpha * shellA;
         ctx.drawImage(it.spr, it.sx - size / 2, it.sy - size / 2, size, size);
@@ -1456,6 +1512,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       if (it2.kind === 'o') {
         if (it2.reveal <= 0) continue;
         var od = 0.55 + 0.45 * (0.5 + it2.rz / (2 * R));
+        if (env > 0) od *= (it2.soft === undefined ? 1 : it2.soft);
         var os = it2.size * treeH * it2.persp * 2.9;
         ctx.globalAlpha = od * it2.reveal;
         ctx.drawImage(it2.spr, it2.sx - os / 2, it2.sy - os / 2, os, os);
@@ -1523,8 +1580,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var cpit = Math.cos(g.rotX), spit = Math.sin(g.rotX);
     var ox = g.x * (g.grow - 0.42) / 0.58;
 
-    /* 落地礼物：脚下投影，坐实"堆在树下"的感觉 */
-    if (g.ground) {
+    /* 落地礼物：脚下投影，坐实"堆在树下"的感觉；破碎飞空后就不该再有影子 */
+    if (g.ground && shatter.level < 0.16) {
       var sw = s * treeH * g.persp * 2.0;
       var syy = g.sy + s * treeH * g.persp * 1.02;
       ctx.save();
@@ -1636,76 +1693,64 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     g.closePath();
   }
 
-  /* 树顶星：由粒子拼成，比原来更亮；破碎时和灯带一样原地不动 */
-  var starPts = [];
-  (function buildStarParts() {
-    var OUT = 1.0, IN = 0.42, V = [];
-    for (var i = 0; i < 10; i++) {
-      var rr = (i % 2 === 0) ? OUT : IN;
-      var a = -Math.PI / 2 + i * Math.PI / 5;
-      V.push({ x: Math.cos(a) * rr, y: Math.sin(a) * rr });
-    }
-    function insideStar(x, y) {
-      var hit = false;
-      for (var p = 0, q = V.length - 1; p < V.length; q = p++) {
-        var vp = V[p], vq = V[q];
-        if (((vp.y > y) !== (vq.y > y)) &&
-            (x < (vq.x - vp.x) * (y - vp.y) / (vq.y - vp.y + 1e-9) + vp.x)) hit = !hit;
-      }
-      return hit;
-    }
-    for (var k = 0; k < 118; k++) {
-      var xx = 0, yy = 0, tries = 0, ok = false;
-      while (tries < 48) {
-        xx = Math.random() * 2 - 1;
-        yy = Math.random() * 2 - 1;
-        tries++;
-        if (insideStar(xx, yy)) { ok = true; break; }
-      }
-      if (!ok) continue;
-      var w = Math.random();
-      starPts.push({ x: xx, y: yy, s: 0.85 + w * 1.7, a: 0.40 + w * 0.55,
-                     ph: Math.random() * Math.PI * 2, sp: 1.0 + Math.random() * 1.8,
-                     warm: Math.random() });
-    }
-    /* 沿轮廓补一圈粒子，让星形一眼认得出 */
-    for (var v2 = 0; v2 < 10; v2++) {
-      var na = V[v2], nb = V[(v2 + 1) % 10];
-      for (var u = 0; u < 4; u++) {
-        var k2 = u / 4;
-        starPts.push({ x: na.x + (nb.x - na.x) * k2, y: na.y + (nb.y - na.y) * k2,
-                       s: 1.5, a: 0.9, ph: Math.random() * Math.PI * 2, sp: 1.7, warm: 0.35 });
-      }
-    }
-  })();
-
-  /* 星把粒子一次性烘成一张贴图（每帧只画一次），再叠十几颗会呼吸的亮点 */
-  var starSpr = null, starTw = [];
+  /* 树顶星：实心金色五角星（参考站是挤出金属星，这里用烘焙贴图 + 切面明暗仿出来） */
+  var starSpr = null;
   (function bakeStar() {
-    var S = 240, c = document.createElement('canvas');
+    var S = 512, c = document.createElement('canvas');
     c.width = S; c.height = S;
     var g2 = c.getContext('2d');
-    g2.globalCompositeOperation = 'lighter';
-    var R2 = S * 0.47;
-    for (var i = 0; i < starPts.length; i++) {
-      var q = starPts[i];
-      var px = S / 2 + q.x * R2, py = S / 2 + q.y * R2;
-      var rad = Math.max(2.6, q.s * 3.4);
-      var gr = g2.createRadialGradient(px, py, 0, px, py, rad * 1.35);
-      var col = q.warm > 0.7 ? '255,255,250' : '255,226,164';
-      gr.addColorStop(0, 'rgba(' + col + ',' + (0.85 + q.a * 0.15) + ')');
-      gr.addColorStop(0.35, 'rgba(' + col + ',' + (0.50 + q.a * 0.30) + ')');
-      gr.addColorStop(1, 'rgba(' + col + ',0)');
-      g2.fillStyle = gr;
+    var C2 = S / 2, R2 = S * 0.452;
+
+    /* 星形本体：斜向金属渐变，左上亮、右下暗 */
+    starPath(g2, C2, C2, R2, 0);
+    var lg = g2.createLinearGradient(C2 - R2 * 0.75, C2 - R2, C2 + R2 * 0.85, C2 + R2);
+    lg.addColorStop(0, '#FFFAE6');
+    lg.addColorStop(0.22, '#FFE9B6');
+    lg.addColorStop(0.55, '#F8C877');
+    lg.addColorStop(0.82, '#E0A452');
+    lg.addColorStop(1, '#B8813A');
+    g2.fillStyle = lg;
+    g2.fill();
+
+    /* 十个切面：中心到每个角点的三角，亮暗交替，做出棱面 */
+    g2.save();
+    starPath(g2, C2, C2, R2, 0);
+    g2.clip();
+    for (var f = 0; f < 10; f++) {
+      var a1 = f * Math.PI / 5 - Math.PI / 2;
+      var a2 = (f + 1) * Math.PI / 5 - Math.PI / 2;
+      var r1 = (f % 2 === 0) ? R2 : R2 * 0.42;
+      var r2 = ((f + 1) % 2 === 0) ? R2 : R2 * 0.42;
       g2.beginPath();
-      g2.arc(px, py, rad * 1.35, 0, Math.PI * 2);
+      g2.moveTo(C2, C2);
+      g2.lineTo(C2 + Math.cos(a1) * r1, C2 + Math.sin(a1) * r1);
+      g2.lineTo(C2 + Math.cos(a2) * r2, C2 + Math.sin(a2) * r2);
+      g2.closePath();
+      g2.fillStyle = (f % 2 === 0) ? 'rgba(255,253,240,0.34)' : 'rgba(146,88,30,0.24)';
       g2.fill();
     }
+    /* 中心亮核，让星心像在发光 */
+    var cg = g2.createRadialGradient(C2, C2, 0, C2, C2, R2 * 0.66);
+    cg.addColorStop(0, 'rgba(255,255,250,0.95)');
+    cg.addColorStop(0.30, 'rgba(255,240,196,0.50)');
+    cg.addColorStop(1, 'rgba(255,212,140,0)');
+    g2.fillStyle = cg;
+    g2.beginPath();
+    g2.arc(C2, C2, R2 * 0.66, 0, Math.PI * 2);
+    g2.fill();
+    g2.restore();
+
+    /* 轮廓：一条亮金边 + 内侧一条暗边，边缘利落 */
+    starPath(g2, C2, C2, R2, 0);
+    g2.strokeStyle = 'rgba(255,247,220,0.95)';
+    g2.lineWidth = Math.max(3, R2 * 0.038);
+    g2.stroke();
+    starPath(g2, C2, C2, R2 * 0.90, 0);
+    g2.strokeStyle = 'rgba(132,78,26,0.30)';
+    g2.lineWidth = Math.max(2, R2 * 0.018);
+    g2.stroke();
+
     starSpr = c;
-    /* 会闪的亮点：取轮廓和内部各一半，闪起来才看得清星形 */
-    for (var k = 0; k < 34 && starPts.length; k++) {
-      starTw.push(starPts[Math.floor(Math.random() * starPts.length)]);
-    }
   })();
 
   function drawStar(t) {
@@ -1716,48 +1761,28 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var rz2 = py2 * cam.sinP + pz * cam.cosP;
     var p = cam.effDist / (cam.effDist - rz2);
     var sx = cx, sy = cy - ry * treeH * p;
-    var base = 0.068 * treeH * p * (1 + 0.02 * Math.sin(t * 1.7));
-    /* 整颗星忽明忽灭：幅度拉到 0.5→1，比原来明显得多 */
-    var blink = 0.50 + 0.50 * Math.pow(0.5 + 0.5 * Math.sin(t * 1.45), 0.65);
+    var base = 0.071 * treeH * p;        /* 贴图盒半宽；实际星半径约为它的 0.9 倍 */
+    /* 忽明忽灭：节奏放慢、幅度收小，实心星不用靠闪来撑亮度 */
+    var blink = 0.58 + 0.42 * (0.5 + 0.5 * Math.sin(t * 1.35));
+    /* 跟着镜头轻轻转：横向压一点，看得出是一块立着的星，不是贴纸 */
+    var sq = 0.70 + 0.30 * Math.abs(Math.cos(cam.yaw));
 
+    /* 光晕只在星周围，不糊轮廓 */
     ctx.globalCompositeOperation = 'lighter';
-
-    /* 光晕收小、压暗：亮度不再盖住轮廓 */
-    var halo = base * 4.0;
-    ctx.globalAlpha = 0.34 * app * blink;
+    var halo = base * 3.5;
+    ctx.globalAlpha = (0.26 + 0.14 * blink) * app;
     ctx.drawImage(SPR.gold, sx - halo / 2, sy - halo / 2, halo, halo);
+    ctx.globalCompositeOperation = 'source-over';
 
-    /* 星形本身的粒子和轮廓 */
     ctx.save();
     ctx.translate(sx, sy);
-    ctx.rotate(Math.sin(t * 0.45) * 0.022);
-
-    var sc = base * 1.0;                 /* 贴图里的星半径是 0.94×半宽 */
-    ctx.globalAlpha = app * (0.56 + 0.44 * blink);
-    ctx.drawImage(starSpr, -sc, -sc, sc * 2, sc * 2);
-
-    /* 勾一圈细亮线，五角星轮廓清晰可辨 */
-    ctx.strokeStyle = 'rgba(255,244,216,' + (0.26 + 0.52 * blink) + ')';
-    ctx.lineWidth = Math.max(1.0, base * 0.05);
-    starPath(ctx, 0, 0, base * 1.04, 0);
-    ctx.stroke();
-
-    /* 会闪的亮点：明暗差拉大，星星一直在眨眼 */
-    var dot = Math.max(1.9, base * 0.058);
-    for (var i = 0; i < starTw.length; i++) {
-      var q2 = starTw[i];
-      var tw = 0.5 + 0.5 * Math.sin(t * (2.2 + q2.sp * 1.4) + q2.ph);
-      var fade = tw * tw;                       /* 暗得更久、亮得更突然 */
-      ctx.globalAlpha = app * (0.08 + 0.92 * fade) * (0.5 + 0.5 * q2.a);
-      ctx.fillStyle = 'rgba(255,252,236,1)';
-      ctx.beginPath();
-      ctx.arc(q2.x * base, q2.y * base, dot * q2.s * (0.45 + 0.85 * fade), 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.rotate(Math.sin(t * 0.4) * 0.018);
+    ctx.scale(sq, 1);
+    ctx.globalAlpha = app * (0.88 + 0.12 * blink);
+    ctx.drawImage(starSpr, -base, -base, base * 2, base * 2);
     ctx.restore();
 
     ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
   }
 
   /* ================= 灯带 ================= */
@@ -1860,25 +1885,27 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
 
   /* ================= 破碎时飘在空中的亮光粒子 ================= */
+  /* 全部贴着同一颗球的壳层散布：外围渐隐，不做出硬边球 */
   var floatSparks = [];
   (function buildFloatSparks() {
-    for (var i = 0; i < 120; i++) {
+    for (var i = 0; i < 240; i++) {
+      var uy = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2;
+      var ur = Math.sqrt(Math.max(0, 1 - uy * uy));
       floatSparks.push({
-        a: Math.random() * Math.PI * 2,
-        rr: 0.10 + Math.random() * 0.80,
-        hh: -0.62 + Math.random() * 1.28,
-        sz: 0.0055 + Math.random() * 0.0105,
+        ux: Math.cos(th) * ur, uy: uy, uz: Math.sin(th) * ur,
+        rf: 0.50 + Math.random() * 0.56,
+        sz: 0.0045 + Math.random() * 0.0115,
         ph: Math.random() * Math.PI * 2,
-        sp: 0.7 + Math.random() * 1.5,
-        drift: (Math.random() - 0.5) * 0.6,
-        spr: Math.random() < 0.42 ? SPR.spark
+        sp: 0.7 + Math.random() * 1.6,
+        drift: (Math.random() - 0.5) * 1.3,
+        spr: Math.random() < 0.44 ? SPR.spark
              : (Math.random() < 0.62 ? SPR.snow : SPR.gold)
       });
     }
   })();
   var fsTmp = { sx: 0, sy: 0, rz: 0, p: 1 };
 
-  /* 炸出来、然后停在空中，跟着镜头一起转 */
+  /* 炸出来、停在球壳上，跟着镜头一起转 */
   function drawFloatSparks(t) {
     var lvl = shatter.level;
     if (lvl < 0.02) return;
@@ -1886,20 +1913,47 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ctx.globalCompositeOperation = 'lighter';
     for (var i = 0; i < floatSparks.length; i++) {
       var s = floatSparks[i];
-      var ang = s.a + t * 0.16 * (1 + s.drift);
-      var rad = s.rr * 0.44 + lvl * 0.22;
-      var hh = s.hh + lvl * (0.14 + s.rr * 0.22) + Math.sin(t * 0.7 + s.ph) * 0.010;
-      proj(Math.cos(ang) * rad, hh, Math.sin(ang) * rad, fsTmp);
-      var size = s.sz * treeH * fsTmp.p * 6.4;
+      var th2 = t * 0.14 * s.drift + s.ph;
+      var ca = Math.cos(th2), sa2 = Math.sin(th2);
+      /* 沿球面缓慢爬行 */
+      var ux = s.ux * ca - s.uz * sa2;
+      var uz = s.ux * sa2 + s.uz * ca;
+      var rad = SPH_R * s.rf * (0.70 + 0.30 * lvl);
+      proj(ux * rad, SPH_CY + s.uy * rad, uz * rad, fsTmp);
+      var size = s.sz * treeH * fsTmp.p * 6.0;
       var tw = 0.5 + 0.5 * Math.sin(t * s.sp * 2.2 + s.ph);
-      ctx.globalAlpha = vis * (0.22 + 0.58 * tw);
+      var edge = 1 - 0.42 * clamp((s.rf - SPH_SOFT0) / (1 - SPH_SOFT0), 0, 1);
+      ctx.globalAlpha = vis * (0.20 + 0.60 * tw) * edge;
       ctx.drawImage(s.spr, fsTmp.sx - size / 2, fsTmp.sy - size / 2, size, size);
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  /* ================= 破碎时：照片自己打开，始终面向屏幕 ================= */
+  /* 球体本身的存在感：一团中心暗、靠外亮、再向外的雾光，没有轮廓线 */
+  function drawShatterHaze() {
+    var lvl = shatter.level;
+    if (lvl < 0.18) return;
+    var a = clamp((lvl - 0.18) / 0.42, 0, 1);
+    proj(0, SPH_CY, 0, fsTmp);
+    var rr = SPH_R * treeH * fsTmp.p;
+    ctx.globalCompositeOperation = 'lighter';
+    var g = ctx.createRadialGradient(fsTmp.sx, fsTmp.sy, rr * 0.08,
+                                     fsTmp.sx, fsTmp.sy, rr * 1.10);
+    g.addColorStop(0, 'rgba(150,190,230,0)');
+    g.addColorStop(0.52, 'rgba(150,185,220,' + (0.030 * a) + ')');
+    g.addColorStop(0.84, 'rgba(196,222,255,' + (0.070 * a) + ')');
+    g.addColorStop(1, 'rgba(150,185,220,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(fsTmp.sx, fsTmp.sy, rr * 1.10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
+
+  /* ================= 破碎时：照片变金色相框，始终面向屏幕 ================= */
+  /* 仿参考站：金边有厚度、内侧一条亮线、外面一圈柔光；点一下能放大 */
   function drawPhotoCards(t) {
     var lvl = shatter.level;
     if (lvl < 0.12) return;
@@ -1907,41 +1961,85 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     for (var i = 0; i < photoGifts.length; i++) {
       var g = photoGifts[i];
       if (!photos[g.photoIdx]) continue;
-      var w = clamp(g.s * treeH * g.persp * 4.6, 30, 136);
-      var hh = w * 1.16;
-      var tilt = Math.sin(t * 0.55 + g.bob) * 0.05;
+      var hov = (hoverGift === g) ? 1 : 0;
+      var w = clamp(g.s * treeH * g.persp * 5.2, 52, 156) * (1 + hov * 0.10);
+      var hh = w * 1.14;
+      var band = Math.max(4, w * 0.085);
+      var inset = Math.max(1, w * 0.012);
+      var tilt = Math.sin(t * 0.55 + g.bob) * 0.04;
       g.cardW = w;
-      g.hitR = Math.max(26, w * 0.62);
+      g.hitR = Math.max(30, w * 0.58);
 
       ctx.save();
       ctx.translate(g.sx, g.sy);
       ctx.rotate(tilt);
       ctx.globalAlpha = a;
 
-      /* 背后一圈柔光 + 可点的金环 */
+      /* 外圈柔光：让相框在球上自己发光 */
       ctx.globalCompositeOperation = 'lighter';
-      var gl = w * 1.55;
-      ctx.globalAlpha = a * (0.26 + 0.16 * Math.sin(t * 2.0 + g.bob));
+      var gl = w * 1.9;
+      ctx.globalAlpha = a * (0.22 + 0.10 * Math.sin(t * 1.8 + g.bob) + hov * 0.20);
       ctx.drawImage(SPR.gold, -gl / 2, -gl / 2, gl, gl);
-      ctx.strokeStyle = 'rgba(255,226,170,' + (a * (0.45 + 0.30 * Math.sin(t * 2.2 + g.bob))) + ')';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, w * 0.82, 0, Math.PI * 2);
-      ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
 
-      /* 相纸 + 照片 */
+      /* 框的厚度：往右下错一层暗金，假出立体感 */
+      ctx.globalAlpha = a * 0.55;
+      ctx.fillStyle = '#4E3416';
+      ctx.fillRect(-w / 2 + w * 0.045, -hh / 2 + w * 0.05, w, hh);
+
+      /* 金色框面：左亮右暗的斜向渐变 */
+      var fg = ctx.createLinearGradient(-w / 2, -hh / 2, w / 2, hh / 2);
+      fg.addColorStop(0, '#FFF1C8');
+      fg.addColorStop(0.26, '#F2CF8C');
+      fg.addColorStop(0.62, '#C99A55');
+      fg.addColorStop(1, '#8A6230');
       ctx.globalAlpha = a;
-      ctx.fillStyle = 'rgba(248,245,238,0.97)';
+      ctx.fillStyle = fg;
       ctx.fillRect(-w / 2, -hh / 2, w, hh);
-      var pad = Math.max(3, w * 0.05);
-      var bw = w - pad * 2, bh = hh - pad * 2;
+
+      /* 外缘一道亮边 + 内侧一道暗边 */
+      ctx.globalAlpha = a * 0.85;
+      ctx.strokeStyle = 'rgba(255,247,214,0.90)';
+      ctx.lineWidth = Math.max(1, w * 0.012);
+      ctx.strokeRect(-w / 2 + 0.5, -hh / 2 + 0.5, w - 1, hh - 1);
+      ctx.globalAlpha = a * 0.55;
+      ctx.strokeStyle = 'rgba(86,56,22,0.90)';
+      ctx.strokeRect(-w / 2 + w * 0.028, -hh / 2 + hh * 0.030,
+                     w - w * 0.056, hh - hh * 0.060);
+
+      /* 开窗：金色描边 + 照片 */
+      var px2 = -w / 2 + band + inset;
+      var py2 = -hh / 2 + band + inset;
+      var pw = w - (band + inset) * 2;
+      var ph2 = hh - (band + inset) * 2;
+      ctx.globalAlpha = a * 0.90;
+      ctx.strokeStyle = 'rgba(255,235,186,0.85)';
+      ctx.lineWidth = Math.max(1, w * 0.008);
+      ctx.strokeRect(px2 - inset, py2 - inset, pw + inset * 2, ph2 + inset * 2);
+
       var im = photoImgs[g.photoIdx];
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#0B1016';
+      ctx.fillRect(px2, py2, pw, ph2);
       if (im && im.naturalWidth) {
-        var sc2 = Math.min(bw / im.naturalWidth, bh / im.naturalHeight);
+        var sc2 = Math.max(pw / im.naturalWidth, ph2 / im.naturalHeight);
         var dw = im.naturalWidth * sc2, dh = im.naturalHeight * sc2;
-        ctx.drawImage(im, -dw / 2, -hh / 2 + pad + (bh - dh) / 2, dw, dh);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(px2, py2, pw, ph2);
+        ctx.clip();
+        ctx.drawImage(im, px2 + (pw - dw) / 2, py2 + (ph2 - dh) / 2, dw, dh);
+        ctx.restore();
       }
+      /* 玻璃反光：左上角一片很淡的斜光 */
+      var rg = ctx.createLinearGradient(px2, py2, px2 + pw * 0.72, py2 + ph2 * 0.72);
+      rg.addColorStop(0, 'rgba(255,255,255,0.22)');
+      rg.addColorStop(0.42, 'rgba(255,255,255,0.04)');
+      rg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = a;
+      ctx.fillStyle = rg;
+      ctx.fillRect(px2, py2, pw, ph2);
+
       ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -1966,9 +2064,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
     drawTreeAndGifts(time);
     drawGarland(time);
+    drawShatterHaze();
     drawFloatSparks(time);
     drawPhotoCards(time);
-
     ctx.globalCompositeOperation = 'lighter';
     drawSnow(false);
     ctx.globalCompositeOperation = 'source-over';
