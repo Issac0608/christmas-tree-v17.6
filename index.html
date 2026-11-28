@@ -414,11 +414,47 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     return c;
   }
 
+  /* 实心针叶簇：一撮细长的针叶，边缘基本实心，用明暗渐变做出体感 */
+  function pineSprite(rgb, hi) {
+    var S = 64;
+    var c = document.createElement('canvas');
+    c.width = S; c.height = S;
+    var g = c.getContext('2d');
+    g.translate(S / 2, S / 2);
+    g.fillStyle = 'rgba(' + rgb + ',1)';
+    /* 7 根细针，各自斜着，拼成一撮向外铺开的针叶 */
+    for (var i = 0; i < 9; i++) {
+      var ang = -0.62 + i * 0.155 + (i % 2 ? 0.05 : -0.04);
+      var len = S * (0.32 + (i % 3) * 0.06);
+      g.save();
+      g.rotate(ang);
+      g.beginPath();
+      g.ellipse(len * 0.42, 0, len * 0.50, S * 0.070, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+    /* 中间一小团，把针根连成一片 */
+    g.beginPath();
+    g.ellipse(0, 0, S * 0.20, S * 0.11, 0, 0, Math.PI * 2);
+    g.fill();
+    /* 左上受光、右下压暗 */
+    g.globalCompositeOperation = 'source-atop';
+    g.translate(-S / 2, -S / 2);
+    var lg = g.createLinearGradient(S * 0.14, S * 0.12, S * 0.9, S * 0.92);
+    lg.addColorStop(0, 'rgba(' + hi + ',0.66)');
+    lg.addColorStop(0.38, 'rgba(' + hi + ',0.14)');
+    lg.addColorStop(0.72, 'rgba(0,0,0,0.22)');
+    lg.addColorStop(1, 'rgba(0,0,0,0.46)');
+    g.fillStyle = lg;
+    g.fillRect(0, 0, S, S);
+    g.globalCompositeOperation = 'source-over';
+    return c;
+  }
   var SPR = {
-    needleA: glowSprite('96,186,140', 0.34, 0.24),
-    needleB: glowSprite('58,148,104', 0.30, 0.22),
-    needleC: glowSprite('34,104,78', 0.26, 0.20),
-    needleD: glowSprite('170,222,192', 0.52, 0.28),
+    needleA: pineSprite('74,156,110', '168,226,182'),
+    needleB: pineSprite('46,124,86', '134,198,154'),
+    needleC: pineSprite('22,72,52', '92,158,120'),
+    needleD: pineSprite('116,196,146', '206,246,216'),
     bulb:    glowSprite('255,188,96', 0.96, 0.28),
     gold:    glowSprite('255,204,124', 0.95, 0.28),
     red:     glowSprite('226,84,74', 0.95, 0.28),
@@ -461,8 +497,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var rel = Math.sqrt(x * x + z * z) / rAt;
     needles.push({
       kind: 'n', x: x, y: y, z: z, h: h, spr: spr,
-      size: (0.0072 + Math.random() * 0.0044) * (sizeScale || 1),
-      alpha: 0.70 + Math.random() * 0.30,
+      size: (0.0068 + Math.random() * 0.0032) * (sizeScale || 1),
+      alpha: 0.86 + Math.random() * 0.14,
       radRel: clamp(rel, 0, 1.2),
       reveal: 1, rz: 0, sx: 0, sy: 0, persp: 1,
       sd: Math.random() * Math.PI * 2,
@@ -510,9 +546,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   })();
 
   (function buildInner() {
-    for (var i = 0; i < 580; i++) {
+    for (var i = 0; i < 2400; i++) {
       var t = 1 - Math.pow(Math.random(), 0.85);
-      var rad = radiusAt(t) * (0.24 + 0.62 * Math.random());
+      var rad = radiusAt(t) * (0.18 + 0.74 * Math.random());
       var th = Math.random() * Math.PI * 2;
       addNeedle(rad * Math.cos(th), t - 0.5 - 0.01, rad * Math.sin(th), t, 0.85, false);
     }
@@ -574,10 +610,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   function makeGift(x, y, z, size, hasPhoto, mode) {
     var roll = Math.random();
-    var col = hasPhoto ? [206, 166, 84]
-            : roll < 0.54 ? [196, 56, 50]
-            : roll < 0.97 ? [32, 116, 76]
-            : [212, 168, 74];
+    /* 带照片的礼物也走普通红绿配色，不再是清一色的金盒 */
+    var col = roll < 0.52 ? [196, 56, 50]
+            : roll < 0.96 ? [32, 116, 76]
+            : [206, 166, 84];
     var isGround = mode === 'ground';
     var ang0 = Math.atan2(z, x) + (Math.random() - 0.5) * 0.7;
     return {
@@ -670,14 +706,16 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       var th = (k / Math.max(1, filled.length)) * Math.PI * 2 + 0.5;
       var yy = 0.38 - (slot % 5) * 0.19 + (slot > 4 ? 0.06 : 0);
       var rad = radiusAt(clamp(yy + 0.5, 0, 1)) + 0.042 + (k % 3) * 0.022;
-      var g = makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), 0.030 + (k % 3) * 0.004, true, 'orbit');
+      var g = makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), 0.026 + (k % 3) * 0.003, true, 'orbit');
       g.photoIdx = idx;
       /* 照片分三道纬线挂在球面上，像星环一样绕 */
       var band = k % 3, perBand = Math.ceil(filled.length / 3);
       g.ringLat = [-0.10, 0.34, 0.70][band] + (Math.random() - 0.5) * 0.05;
       g.ringA0 = (Math.floor(k / 3) / perBand) * Math.PI * 2 + band * 0.55;
       g.ringSpd = 0.034 * (band % 2 === 0 ? 1 : -1);
-      g.ringRad = 1.01 + band * 0.032;
+      g.ringRad = 0.96 + Math.random() * 0.05;
+      /* 照片本体挂在光球外面一圈，比礼物离球更远 */
+      g.pcRad = 1.24 + band * 0.035;
       g.bobAmp = 0.010 + Math.random() * 0.010;
       photoGifts.push(g);
     }
@@ -1205,68 +1243,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   /* 树体：一个暗色实体锥，让针叶有"长在树上"的依托 */
   function drawTreeBody(env) {
-    var steps = 90;
-    var topY = cy - treeH * 0.5;
+    /* 不画整块绿色剪影：树身改由实体针叶粒子堆出来，这里只留树脚落地的一圈暗影 */
     var botY = cy + treeH * 0.5;
     var grow = 1 + env * 0.14;
-
-    /* 出现动画：树身也只露出光带扫过的下半截；刚起步时整体压淡，别留一块黑台 */
-    ctx.save();
-    var swY = sweepScreenY();
     var bodyFade = clamp(sweepH() * 1.7, 0, 1);
-    if (swY > -1e4) {
-      ctx.beginPath();
-      ctx.rect(-W * 0.2, swY - treeH * 0.012, W * 1.4, H * 2 + treeH);
-      ctx.clip();
-    }
-
-    ctx.save();
-    ctx.globalAlpha = clamp(1 - env * 1.55, 0.0, 1) * bodyFade;
-    ctx.beginPath();
-    for (var i = 0; i <= steps; i++) {
-      var t1 = 1 - i / steps;
-      var r1 = radiusAt(t1) * treeH * 0.88 * grow * (1 + bodyJitA[i % 92] * 0.6);
-      var y1 = cy - (t1 - 0.5) * treeH + bodyJitB[i % 92] * 0.4 * treeH * 0.05;
-      if (i === 0) ctx.moveTo(cx + r1 * 0.03, y1);
-      else ctx.lineTo(cx + r1, y1);
-    }
-    for (var j = 0; j <= steps; j++) {
-      var t2 = j / steps;
-      var r2 = radiusAt(t2) * treeH * 0.88 * grow * (1 + bodyJitA[(j + 37) % 92] * 0.6);
-      ctx.lineTo(cx - r2, cy - (t2 - 0.5) * treeH + bodyJitB[(j + 37) % 92] * 0.4 * treeH * 0.05);
-    }
-    ctx.closePath();
-
-    var bg = ctx.createLinearGradient(cx - treeH * 0.42, topY, cx + treeH * 0.30, botY);
-    bg.addColorStop(0, 'rgba(44,96,70,0.62)');
-    bg.addColorStop(0.38, 'rgba(24,62,46,0.68)');
-    bg.addColorStop(0.76, 'rgba(12,38,28,0.74)');
-    bg.addColorStop(1, 'rgba(6,18,14,0.80)');
-    ctx.fillStyle = bg;
-    ctx.fill();
-
-    /* 侧面明暗，做出圆柱体的转折 */
-    ctx.clip();
-
-    /* 每一层裙边的圆盘暗部：让层与层的接缝有真实的转折 */
-    for (var tier = 1; tier < 9; tier++) {
-      var t3 = tier / 9;
-      var y3 = cy - (t3 - 0.5) * treeH;
-      var rx3 = radiusAt(t3) * treeH * 0.97 * grow;
-      var ry3 = Math.max(2.5, rx3 * 0.15);
-      ctx.fillStyle = 'rgba(0,9,7,0.26)';
-      ctx.beginPath();
-      ctx.ellipse(cx, y3 - ry3 * 0.15, rx3, ry3, 0, 0, Math.PI);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = 'rgba(130,196,150,0.05)';
-      ctx.beginPath();
-      ctx.ellipse(cx, y3 - ry3 * 0.9, rx3 * 0.96, ry3 * 0.9, 0, Math.PI, Math.PI * 2);
-      ctx.fill();
-    }
-
-    /* 底部落地圆盘，把"一刀切"的平底变成有厚度的树脚 */
-    ctx.restore();
     ctx.save();
     ctx.globalAlpha = clamp(1 - env * 0.92, 0.06, 1) * bodyFade;
     var bRx = radiusAt(0.02) * treeH * 0.92 * grow;
@@ -1279,11 +1259,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ctx.beginPath();
     ctx.ellipse(cx, botY, bRx, bRy, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.restore();
     ctx.restore();
   }
-
   var brTmpA = { sx: 0, sy: 0, rz: 0, p: 1 }, brTmpB = { sx: 0, sy: 0, rz: 0, p: 1 }, brTmpC = { sx: 0, sy: 0, rz: 0, p: 1 };
   var brList = [];
 
@@ -1497,10 +1474,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         if (it.reveal <= 0) continue;
         var depth = 0.28 + 0.72 * (0.5 + it.rz / (2 * R));
         var size = it.size * treeH * it.persp * 2.82;
-        var shellA = 0.46 + 0.54 * clamp(it.radRel, 0, 1);
+        var shellA = 0.78 + 0.22 * clamp(it.radRel, 0, 1);
         if (env > 0) shellA *= (it.soft === undefined ? 1 : it.soft);
         /* 破碎前针叶是"实体"的：不吃半透明，也不靠中心光晕透出来 */
-        ctx.globalAlpha = clamp(depth, 0, 1) * it.reveal * 0.98 * it.alpha * shellA;
+        ctx.globalAlpha = clamp(depth, 0, 1) * it.reveal * it.alpha * shellA;
         ctx.drawImage(it.spr, it.sx - size / 2, it.sy - size / 2, size, size);
       } else if (it.kind === 'g') {
         drawGift(it, t);
@@ -1754,38 +1731,131 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     starSpr = c;
   })();
 
+  var stP = [], stB = [];
+  for (var si0 = 0; si0 < 10; si0++) {
+    stP.push({ sx: 0, sy: 0, rz: 0, p: 1 });
+    stB.push({ sx: 0, sy: 0, rz: 0, p: 1 });
+  }
+  var stF = { sx: 0, sy: 0, rz: 0, p: 1 }, stK = { sx: 0, sy: 0, rz: 0, p: 1 };
+
+  /* 树顶星：真的有厚度的金属星。星面朝世界 +z 立着，镜头绕着转它就自己侧过去，
+     不再是一直盯着屏幕的平面贴图。厚度用逐层叠片堆出来，正面再做十个切面。 */
   function drawStar(t) {
     var app = clamp((intro - TREE_SWEEP * 0.86) / 0.16, 0, 1);
     if (app <= 0) return;
-    var py2 = 0.548, pz = 0;            /* 高度固定：破碎时也不上浮 */
-    var ry = py2 * cam.cosP - pz * cam.sinP;
-    var rz2 = py2 * cam.sinP + pz * cam.cosP;
-    var p = cam.effDist / (cam.effDist - rz2);
-    var sx = cx, sy = cy - ry * treeH * p;
-    var base = 0.071 * treeH * p;        /* 贴图盒半宽；实际星半径约为它的 0.9 倍 */
-    /* 忽明忽灭：节奏放慢、幅度收小，实心星不用靠闪来撑亮度 */
-    var blink = 0.58 + 0.42 * (0.5 + 0.5 * Math.sin(t * 1.35));
-    /* 跟着镜头轻轻转：横向压一点，看得出是一块立着的星，不是贴纸 */
-    var sq = 0.70 + 0.30 * Math.abs(Math.cos(cam.yaw));
+    var RS = 0.064, TH = 0.022, SY = 0.548;
+    var rot0 = Math.sin(t * 0.45) * 0.05;
+    var blink = 0.66 + 0.34 * (0.5 + 0.5 * Math.sin(t * 1.25));
+    /* 星面不是死盯着屏幕：它自己带一个慢慢摆动的斜角（约 ±17 度），
+       所以永远能看到厚度那一面，又不会侧到只剩一条线 */
+    var tilt = 0.30 * Math.sin(t * 0.32) + 0.10 * Math.sin(cam.yaw * 1.3);
+    var wa = cam.yaw + tilt;
+    var uc2 = Math.cos(wa), us2 = Math.sin(wa);
+    var i, a, rad, lu, lv;
+    for (i = 0; i < 10; i++) {
+      a = -Math.PI / 2 + i * Math.PI / 5 + rot0;
+      rad = (i % 2 === 0) ? RS : RS * 0.45;
+      lu = Math.cos(a) * rad;
+      lv = Math.sin(a) * rad;
+      proj(lu * uc2 + TH * us2, SY + lv, -lu * us2 + TH * uc2, stP[i]);
+      proj(lu * uc2 - TH * us2, SY + lv, -lu * us2 - TH * uc2, stB[i]);
+    }
+    proj(TH * us2, SY, TH * uc2, stF);
+    proj(-TH * us2, SY, -TH * uc2, stK);
 
-    /* 光晕只在星周围，不糊轮廓 */
+    /* 哪一面离镜头近，就先画远的那面，再把侧壁连起来 */
+    if (stF.rz < stK.rz) {
+      var tmpP = stP, tmpBk = stB, tmpF = stF, tmpK = stK;
+      stP = tmpBk; stB = tmpP; stF = tmpK; stK = tmpF;
+    }
+
+    /* 背面：暗金一片 */
+    ctx.globalAlpha = app * 0.95;
+    ctx.fillStyle = '#6E4A1B';
+    ctx.beginPath();
+    for (i = 0; i < 10; i++) {
+      if (i === 0) ctx.moveTo(stB[i].sx, stB[i].sy); else ctx.lineTo(stB[i].sx, stB[i].sy);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    /* 侧壁：前后轮廓一对一的十块梯形，拼出实体厚度 */
+    for (i = 0; i < 10; i++) {
+      var j2 = (i + 1) % 10;
+      ctx.beginPath();
+      ctx.moveTo(stP[i].sx, stP[i].sy);
+      ctx.lineTo(stP[j2].sx, stP[j2].sy);
+      ctx.lineTo(stB[j2].sx, stB[j2].sy);
+      ctx.lineTo(stB[i].sx, stB[i].sy);
+      ctx.closePath();
+      var shade = 0.34 + 0.46 * Math.abs(Math.cos((i + 0.5) * Math.PI / 5 - 0.4));
+      ctx.fillStyle = 'rgb(' + Math.round(76 + 96 * shade) + ',' +
+                      Math.round(46 + 74 * shade) + ',' + Math.round(12 + 32 * shade) + ')';
+      ctx.fill();
+    }
+
+    /* 正面：斜向金属渐变 + 十个切面明暗 */
+    var bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
+    for (i = 0; i < 10; i++) {
+      if (stP[i].sx < bx0) bx0 = stP[i].sx;
+      if (stP[i].sy < by0) by0 = stP[i].sy;
+      if (stP[i].sx > bx1) bx1 = stP[i].sx;
+      if (stP[i].sy > by1) by1 = stP[i].sy;
+    }
+    ctx.beginPath();
+    for (i = 0; i < 10; i++) {
+      if (i === 0) ctx.moveTo(stP[i].sx, stP[i].sy); else ctx.lineTo(stP[i].sx, stP[i].sy);
+    }
+    ctx.closePath();
+    var lg = ctx.createLinearGradient(bx0, by0, bx1, by1);
+    lg.addColorStop(0, '#F5D183');
+    lg.addColorStop(0.28, '#E8BC69');
+    lg.addColorStop(0.64, '#C8933F');
+    lg.addColorStop(1, '#7E5620');
+    ctx.globalAlpha = app * (0.86 + 0.10 * blink);
+    ctx.fillStyle = lg;
+    ctx.fill();
+
+    for (i = 0; i < 10; i++) {
+      var nxt = stP[(i + 1) % 10];
+      ctx.beginPath();
+      ctx.moveTo(stF.sx, stF.sy);
+      ctx.lineTo(stP[i].sx, stP[i].sy);
+      ctx.lineTo(nxt.sx, nxt.sy);
+      ctx.closePath();
+      ctx.globalAlpha = app;
+      ctx.fillStyle = (i % 2 === 0) ? 'rgba(255,236,182,0.22)' : 'rgba(104,60,16,0.28)';
+      ctx.fill();
+    }
+
+    /* 中心亮核（暖金，不要白边） */
+    var radPx = Math.sqrt((stP[0].sx - stF.sx) * (stP[0].sx - stF.sx) +
+                          (stP[0].sy - stF.sy) * (stP[0].sy - stF.sy)) || 1;
+    var cg = ctx.createRadialGradient(stF.sx, stF.sy, 0, stF.sx, stF.sy, radPx * 0.72);
+    cg.addColorStop(0, 'rgba(255,238,196,' + (0.10 + 0.16 * blink) + ')');
+    cg.addColorStop(0.42, 'rgba(255,226,166,0.10)');
+    cg.addColorStop(1, 'rgba(255,208,138,0)');
     ctx.globalCompositeOperation = 'lighter';
-    var halo = base * 3.5;
-    ctx.globalAlpha = (0.26 + 0.14 * blink) * app;
-    ctx.drawImage(SPR.gold, sx - halo / 2, sy - halo / 2, halo, halo);
+    ctx.globalAlpha = app;
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.arc(stF.sx, stF.sy, radPx * 0.72, 0, Math.PI * 2);
+    ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
 
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.rotate(Math.sin(t * 0.4) * 0.018);
-    ctx.scale(sq, 1);
-    ctx.globalAlpha = app * (0.88 + 0.12 * blink);
-    ctx.drawImage(starSpr, -base, -base, base * 2, base * 2);
-    ctx.restore();
+    /* 轮廓只压一条暗金线，去掉原来的白色亮边 */
+    ctx.beginPath();
+    for (i = 0; i < 10; i++) {
+      if (i === 0) ctx.moveTo(stP[i].sx, stP[i].sy); else ctx.lineTo(stP[i].sx, stP[i].sy);
+    }
+    ctx.closePath();
+    ctx.globalAlpha = app * 0.55;
+    ctx.strokeStyle = 'rgba(92,56,18,0.85)';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
 
     ctx.globalAlpha = 1;
   }
-
   /* ================= 灯带 ================= */
   /* 把螺旋排布的灯点连成一条连续的亮线：视频里最抢眼的就是这圈盘旋的光带。
      出现动画时只画到光带扫到的高度；破碎时整条线原地不动 */
@@ -1955,10 +2025,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ctx.globalAlpha = 1;
   }
 
-  /* ================= 破碎时：照片是随场景一起转的金色 3D 相框 ================= */
-  /* 相框不再是"永远正对屏幕的贴纸"，而是贴在球面上的一块有朝向的薄板：
-     法线朝球外、随球面公转与镜头转动一起翻面。正面能看清金框和照片，
-     转到侧向会压成一条窄面，转到背面自然消失（藏在球体后面）。 */
+  /* ================= 破碎时：照片挂在光球外侧、正面朝屏幕的金色相框 ================= */
+  /* 相框始终面向屏幕（绕球公转也看得清），但做成了有厚度的板：往球外错一层暗金侧壁；
+     转到光球后面也不隐藏，只是稍微压暗一点。复原时四个边片像折纸一样包起来，
+     最后收成一个带丝带的礼盒，再交回真正的礼物盒。 */
   var cardTexCache = {};
 
   function cardTexture(idx) {
@@ -1970,7 +2040,6 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var cv = document.createElement('canvas');
     cv.width = cw; cv.height = ch;
     var g2 = cv.getContext('2d');
-    /* 金色框面：斜向金属渐变 */
     var grad = g2.createLinearGradient(0, 0, cw, ch);
     grad.addColorStop(0, '#FFF4D4');
     grad.addColorStop(0.24, '#F2CF8C');
@@ -1978,14 +2047,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     grad.addColorStop(1, '#7E5A2B');
     g2.fillStyle = grad;
     g2.fillRect(0, 0, cw, ch);
-    /* 四角压暗，块体感 */
     var vg = g2.createRadialGradient(cw * 0.36, ch * 0.30, cw * 0.04, cw * 0.5, ch * 0.5, cw * 0.94);
     vg.addColorStop(0, 'rgba(255,255,255,0.14)');
     vg.addColorStop(0.42, 'rgba(255,255,255,0)');
     vg.addColorStop(1, 'rgba(46,26,6,0.50)');
     g2.fillStyle = vg;
     g2.fillRect(0, 0, cw, ch);
-    /* 外缘亮线 + 内侧暗槽 */
     g2.strokeStyle = 'rgba(255,249,224,0.94)';
     g2.lineWidth = 1.6;
     g2.strokeRect(1.2, 1.2, cw - 2.4, ch - 2.4);
@@ -1994,7 +2061,6 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     g2.lineWidth = 3;
     g2.strokeRect(band - ins + 1.5, band - ins + 1.5,
                   cw - (band - ins) * 2 - 3, ch - (band - ins) * 2 - 3);
-    /* 开窗：亮金描边 + 照片（cover 裁切） */
     var px = band, py = band, pw = cw - band * 2, ph = ch - band * 2;
     g2.strokeStyle = 'rgba(255,236,190,0.82)';
     g2.lineWidth = 1.4;
@@ -2004,7 +2070,6 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var sc = Math.max(pw / im.naturalWidth, ph / im.naturalHeight);
     var dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
     g2.drawImage(im, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
-    /* 玻璃反光 */
     var rg = g2.createLinearGradient(px, py, px + pw * 0.7, py + ph * 0.7);
     rg.addColorStop(0, 'rgba(255,255,255,0.24)');
     rg.addColorStop(0.40, 'rgba(255,255,255,0.05)');
@@ -2015,112 +2080,155 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     return cv;
   }
 
-  var pcP0 = { sx: 0, sy: 0, rz: 0, p: 1 };
-  var pcP1 = { sx: 0, sy: 0, rz: 0, p: 1 };
-  var pcP2 = { sx: 0, sy: 0, rz: 0, p: 1 };
-  var pcP3 = { sx: 0, sy: 0, rz: 0, p: 1 };
   var pcT = { sx: 0, sy: 0, rz: 0, p: 1 };
 
-  /* 把一张贴图按四个屏幕角点做仿射映射，等价于把贴图贴在 3D 板面上 */
-  function quadTex(cv, p0, p1, p3, alpha) {
-    var w = cv.width, h = cv.height;
-    var ax = (p1.x - p0.x) / w, ay = (p1.y - p0.y) / w;
-    var bx = (p3.x - p0.x) / h, by = (p3.y - p0.y) / h;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.setTransform(DPR * ax, DPR * ay, DPR * bx, DPR * by, DPR * p0.x, DPR * p0.y);
-    ctx.drawImage(cv, 0, 0);
-    ctx.restore();
-  }
-
-  function quadFill(p0, p1, p2, p3, style, alpha) {
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.beginPath();
-    ctx.moveTo(p0.x, p0.y);
-    ctx.lineTo(p1.x, p1.y);
-    ctx.lineTo(p2.x, p2.y);
-    ctx.lineTo(p3.x, p3.y);
-    ctx.closePath();
-    ctx.fillStyle = style;
-    ctx.fill();
-    ctx.restore();
-  }
-
   function drawPhotoCards(t) {
-    var lvl = shatter.level;
-    if (lvl < 0.12) return;
-    var fade = clamp((lvl - 0.12) / 0.22, 0, 1);
-    /* 相机方向（物体空间）：判断相框正面/侧面 */
-    var camX = cam.cosP * cam.sinY, camY = cam.sinP, camZ = cam.cosP * cam.cosY;
+    var k = shatter.level;
+    if (k < 0.10) return;
+    var app = clamp((k - 0.10) / 0.18, 0, 1);
+    var fold = clamp((0.55 - k) / 0.42, 0, 1);
     var list = [], i, g;
     for (i = 0; i < photoGifts.length; i++) {
       g = photoGifts[i];
       if (!photos[g.photoIdx]) continue;
       var tex = cardTexture(g.photoIdx);
       if (!tex) continue;
-      /* 球面位置（和礼物的星环同步公转） */
+      /* 照片挂在球外一圈，自己公转 */
       var orb = t * g.ringSpd + g.ringA0;
       var lat = g.ringLat;
-      var rr = SPH_R * g.ringRad;
-      var nx = Math.cos(orb) * Math.cos(lat);
-      var nyy = Math.sin(lat);
-      var nz = Math.sin(orb) * Math.cos(lat);
-      var cxw = nx * rr, cyw = SPH_CY + nyy * rr, czw = nz * rr;
-      proj(cxw, cyw, czw, pcT);
-      var front = nx * camX + nyy * camY + nz * camZ;   /* >0 板面朝镜头 */
-      /* 切线基：u 横向、v 向上 */
-      var ux = nz, uy = 0, uz = -nx;
-      var ul = Math.sqrt(ux * ux + uz * uz);
-      if (ul < 1e-4) { ux = 1; uy = 0; uz = 0; ul = 1; }
-      ux /= ul; uz /= ul;
-      var vx = nyy * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - nyy * ux;
-      var wPx = clamp(g.s * treeH * g.persp * 5.2, 56, 168) * (g === hoverGift ? 1.10 : 1);
-      var hwW = wPx / (2 * treeH * Math.max(0.25, pcT.p));
-      var hhW = hwW * 1.14;
-      g.sx = pcT.sx; g.sy = pcT.sy; g.cardW = wPx;
-      proj(cxw - ux * hwW + vx * hhW, cyw - uy * hwW + vy * hhW, czw - uz * hwW + vz * hhW, pcP0);
-      proj(cxw + ux * hwW + vx * hhW, cyw + uy * hwW + vy * hhW, czw + uz * hwW + vz * hhW, pcP1);
-      proj(cxw + ux * hwW - vx * hhW, cyw + uy * hwW - vy * hhW, czw + uz * hwW - vz * hhW, pcP2);
-      proj(cxw - ux * hwW - vx * hhW, cyw - uy * hwW - vy * hhW, czw - uz * hwW - vz * hhW, pcP3);
-      list.push({
-        g: g, front: front, w: wPx, rz: pcT.rz, tex: tex,
-        p0: { x: pcP0.sx, y: pcP0.sy }, p1: { x: pcP1.sx, y: pcP1.sy },
-        p2: { x: pcP2.sx, y: pcP2.sy }, p3: { x: pcP3.sx, y: pcP3.sy }
-      });
+      var rr = SPH_R * (g.pcRad || 1.26);
+      proj(Math.cos(orb) * Math.cos(lat) * rr,
+           SPH_CY + Math.sin(lat) * rr,
+           Math.sin(orb) * Math.cos(lat) * rr, pcT);
+      var wFull = clamp(g.s * treeH * g.persp * 4.4, 44, 126);
+      var cxs = pcT.sx + (g.sx - pcT.sx) * fold;
+      var cys = pcT.sy + (g.sy - pcT.sy) * fold;
+      var w = wFull * (1 - 0.55 * fold);
+      /* 球后的照片不隐藏，只压暗一点 */
+      var dim = clamp(0.60 + 0.40 * (0.5 + pcT.rz / (SPH_R * 1.7)), 0.56, 1);
+      list.push({ g: g, x: cxs, y: cys, w: w, h: w * 1.14, rz: pcT.rz,
+                  tex: tex, fold: fold, dim: dim });
+      g.cardSx = cxs; g.cardSy = cys;
+      g.hitR = Math.max(22, w * 0.52);
     }
-    /* 远的先画，近的后画 */
     list.sort(function (a, b) { return a.rz - b.rz; });
-    for (i = 0; i < list.length; i++) {
-      var it = list[i];
-      /* 越接近侧向越淡，转到背面就自然消失（卡在球体背后） */
-      var vis = clamp((it.front - 0.04) / 0.24, 0, 1);
-      var gg = it.g;
-      gg.hitR = vis > 0.32 ? Math.max(24, it.w * 0.52) : 0;
-      if (vis <= 0.01) continue;
-
-      /* 外圈柔光 */
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = fade * vis * (0.20 + 0.07 * Math.sin(t * 1.7 + gg.bob)
-                                      + (gg === hoverGift ? 0.14 : 0));
-      var gl = it.w * 2.0;
-      ctx.drawImage(SPR.gold, gg.sx - gl / 2, gg.sy - gl / 2, gl, gl);
-      ctx.globalCompositeOperation = 'source-over';
-
-      /* 板的厚度：沿球外径向在屏幕上错开一点点，侧面才看得出是一块板 */
-      var ex = gg.sx - cx, ey = gg.sy - cy;
-      var el = Math.sqrt(ex * ex + ey * ey) || 1;
-      var off = it.w * 0.055;
-      var ox = ex / el * off, oy = ey / el * off;
-      quadFill({ x: it.p0.x + ox, y: it.p0.y + oy }, { x: it.p1.x + ox, y: it.p1.y + oy },
-               { x: it.p2.x + ox, y: it.p2.y + oy }, { x: it.p3.x + ox, y: it.p3.y + oy },
-               '#2E1B0B', fade * vis * 0.9);
-
-      /* 框面贴图（透视压扁） */
-      quadTex(it.tex, it.p0, it.p1, it.p3, fade * vis);
-    }
+    for (i = 0; i < list.length; i++) drawOneCard(list[i], t, app);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function drawOneCard(it, t, app) {
+    var g = it.g, fold = it.fold;
+    var w = it.w, h = it.h;
+    if (g === hoverGift) { w *= 1.06; h *= 1.06; }
+    var half = w / 2, hh = h / 2;
+    var ccol = g.col;
+    var baseC = 'rgb(' + Math.round(ccol[0] * 0.60) + ',' +
+                Math.round(ccol[1] * 0.60) + ',' + Math.round(ccol[2] * 0.60) + ')';
+    var darkC = 'rgb(' + Math.round(ccol[0] * 0.44) + ',' +
+                Math.round(ccol[1] * 0.44) + ',' + Math.round(ccol[2] * 0.44) + ')';
+
+    ctx.save();
+    ctx.translate(it.x, it.y);
+
+    /* 柔光只打一圈暖金，不糊边 */
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = app * it.dim * (0.15 + 0.05 * Math.sin(t * 1.7 + g.bob)
+                                      + (g === hoverGift ? 0.16 : 0));
+    var gl = w * 1.85;
+    ctx.drawImage(SPR.gold, -gl / 2, -gl / 2, gl, gl);
+    ctx.globalCompositeOperation = 'source-over';
+
+    /* 板的厚度：往球外方向错一层暗金侧壁 */
+    var ex = it.x - cx, ey = it.y - cy;
+    var el = Math.sqrt(ex * ex + ey * ey) || 1;
+    var off = w * 0.05;
+    var ox = ex / el * off, oy = ey / el * off;
+    ctx.globalAlpha = app * it.dim * 0.78;
+    ctx.fillStyle = '#38220F';
+    ctx.fillRect(-half + ox, -hh + oy, w, h);
+
+    /* 框面 */
+    ctx.globalAlpha = app * it.dim;
+    ctx.drawImage(it.tex, -half, -hh, w, h);
+
+    /* 复原：折纸包起来 */
+    if (fold > 0.015) {
+      var topH = hh * fold, lwW = half * fold;
+      ctx.globalAlpha = app * it.dim;
+      /* 上片 */
+      var tg = ctx.createLinearGradient(0, -hh, 0, -hh + topH);
+      tg.addColorStop(0, baseC);
+      tg.addColorStop(1, darkC);
+      ctx.fillStyle = tg;
+      ctx.fillRect(-half, -hh, w, topH + 0.6);
+      /* 下片 */
+      var bg2 = ctx.createLinearGradient(0, hh, 0, hh - topH);
+      bg2.addColorStop(0, baseC);
+      bg2.addColorStop(1, darkC);
+      ctx.fillStyle = bg2;
+      ctx.fillRect(-half, hh - topH - 0.6, w, topH + 0.6);
+      /* 左右两片压在上下片之上，像包装纸的搭接 */
+      ctx.fillStyle = darkC;
+      ctx.fillRect(-half, -hh, lwW + 0.6, h);
+      var rg2 = ctx.createLinearGradient(half, 0, half - lwW, 0);
+      rg2.addColorStop(0, baseC);
+      rg2.addColorStop(1, darkC);
+      ctx.fillStyle = rg2;
+      ctx.fillRect(half - lwW - 0.6, -hh, lwW + 0.6, h);
+
+      /* 折口的高光线 */
+      ctx.globalAlpha = app * it.dim * (0.22 + 0.30 * fold);
+      ctx.strokeStyle = 'rgba(255,240,204,0.85)';
+      ctx.lineWidth = 1;
+      if (topH > 1.5) {
+        ctx.beginPath();
+        ctx.moveTo(-half - lwW * 0.4, -hh + topH); ctx.lineTo(half, -hh + topH);
+        ctx.moveTo(-half, hh - topH); ctx.lineTo(half, hh - topH);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(-half + lwW, -hh); ctx.lineTo(-half + lwW, hh);
+        ctx.moveTo(half - lwW, -hh); ctx.lineTo(half - lwW, hh);
+        ctx.stroke();
+      }
+
+      /* 丝带 + 结：盒子成型后才出现 */
+      var rib = clamp((fold - 0.40) / 0.30, 0, 1);
+      if (rib > 0) {
+        var rw = w * 0.13;
+        ctx.globalAlpha = app * it.dim * rib;
+        var rgc = ctx.createLinearGradient(-rw, 0, rw, 0);
+        rgc.addColorStop(0, '#C99A4E');
+        rgc.addColorStop(0.5, '#FFE6B4');
+        rgc.addColorStop(1, '#C99A4E');
+        ctx.fillStyle = rgc;
+        ctx.fillRect(-rw / 2, -hh, rw, h);
+        var rgc2 = ctx.createLinearGradient(0, -rw, 0, rw);
+        rgc2.addColorStop(0, '#FFE6B4');
+        rgc2.addColorStop(0.5, '#D8A860');
+        rgc2.addColorStop(1, '#FFE6B4');
+        ctx.fillStyle = rgc2;
+        var rh2 = w * 0.13;
+        ctx.fillRect(-half, -rh2 / 2 - hh * 0.10, w, rh2);
+        /* 结 */
+        if (rib > 0.55) {
+          var bs = w * 0.20;
+          ctx.fillStyle = '#F7DCA6';
+          ctx.beginPath();
+          ctx.ellipse(-bs * 0.5, -hh * 0.10, bs * 0.52, bs * 0.30, -0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(bs * 0.5, -hh * 0.10, bs * 0.52, bs * 0.30, 0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#E0AE5A';
+          ctx.beginPath();
+          ctx.arc(0, -hh * 0.10, bs * 0.20, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
   }
 
   /* ================= 组合渲染 ================= */
@@ -2259,7 +2367,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       var g = photoGifts[i];
       if (g.opened && !shattered) continue;      /* 破碎时"打开"的相纸也能点 */
       if (!shattered && g.grow < 0.6) continue;
-      var dx = x - g.sx, dy = y - g.sy;
+      var dx = x - (shattered && g.cardSx ? g.cardSx : g.sx);
+      var dy = y - (shattered && g.cardSy ? g.cardSy : g.sy);
       var d = Math.sqrt(dx * dx + dy * dy);
       if (d < g.hitR && d < bestD) { bestD = d; best = g; }
     }
