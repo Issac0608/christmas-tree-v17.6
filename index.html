@@ -4425,14 +4425,35 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   };
 
   var HANDS_VER = '0.4.1675469240';
-  /* 国内网络下 cdn.jsdelivr.net 常被重置，按可达性依次回退 */
-  var HANDS_BASES = [
+  /* 同源的 ./mp/ 优先（仓库自带模型，最快）；没有再走公网 CDN，按可达性回退 */
+  var CDN_BASES = [
     'https://unpkg.com/@mediapipe/hands@' + HANDS_VER + '/',
     'https://fastly.jsdelivr.net/npm/@mediapipe/hands@' + HANDS_VER + '/',
     'https://gcore.jsdelivr.net/npm/@mediapipe/hands@' + HANDS_VER + '/',
     'https://cdn.jsdelivr.net/npm/@mediapipe/hands@' + HANDS_VER + '/'
   ];
-  var HANDS_BASE = HANDS_BASES[0];
+  var HANDS_BASE = CDN_BASES[0];
+  var HANDS_FILES = [
+    'hands.js', 'hands_solution_packed_assets_loader.js', 'hands_solution_simd_wasm_bin.js',
+    'hands.binarypb', 'hands_solution_packed_assets.data',
+    'hands_solution_simd_wasm_bin.wasm', 'hand_landmark_lite.tflite'
+  ];
+
+  function handBases() {
+    var web = location.protocol === 'http:' || location.protocol === 'https:';
+    return (web ? ['./mp/'] : []).concat(CDN_BASES);
+  }
+
+  /* 先探一遍：这个源上模型文件是否齐全，缺一个就换下一个，避免跑到一半报 Failed to fetch */
+  function assetsOk(base) {
+    return Promise.all(HANDS_FILES.map(function (f) {
+      return fetch(base + f, { method: 'HEAD' }).then(function (r) { return r.ok; })
+        .catch(function () { return false; });
+    })).then(function (a) {
+      for (var i = 0; i < a.length; i++) if (!a[i]) return false;
+      return true;
+    });
+  }
 
   function loadScriptOnce(src, id) {
     return new Promise(function (resolve, reject) {
@@ -4598,11 +4619,16 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
 
   function loadHandsLib() {
+    var bases = handBases();
     var i = 0;
     function next() {
-      if (i >= HANDS_BASES.length) return Promise.reject(new Error('cdn'));
-      var b = HANDS_BASES[i]; i++;
-      return loadScriptOnce(b + 'hands.js', 'mpHands' + (i || 1)).then(function () {
+      if (i >= bases.length) return Promise.reject(new Error('cdn'));
+      var b = bases[i]; i++;
+      GEST.src = b;
+      return assetsOk(b).then(function (ok) {
+        if (!ok) throw new Error('assets');
+        return loadScriptOnce(b + 'hands.js', 'mpHands' + i);
+      }).then(function () {
         if (!window.Hands) throw new Error('no Hands');
         HANDS_BASE = b;
         return true;
