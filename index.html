@@ -1114,8 +1114,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var spinYawVel = 0;   /* 松手后的惯性角速度（rad/s） */
   var time = 0, intro = 0, last = 0, dt = 0.016;
 
+  var lowResMode = false;
+
   function resize() {
-    DPR = Math.min(1.65, window.devicePixelRatio || 1);
+    DPR = Math.min(lowResMode ? 1 : 1.65, window.devicePixelRatio || 1);
     W = window.innerWidth;
     H = window.innerHeight;
     canvas.width = Math.floor(W * DPR);
@@ -4421,7 +4423,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     px: 0, py: 0, tx: 0, ty: 0, seen: false,
     cursorOn: false, pinch: false,
     palmX: null, openT: 0, fistT: 0, lockUntil: 0,
-    frames: 0, resCalls: 0, handHits: 0, err: '', pinchV: 1, extV: 0, stage: 'idle'
+    frames: 0, resCalls: 0, handHits: 0, err: '', pinchV: 1, extV: 0, stage: 'idle',
+    busy: false, frameMs: 0, frameMsAvg: 0
   };
 
   var HANDS_VER = '0.4.1675469240';
@@ -4628,24 +4631,35 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   function gestureSendLoop() {
     if (!GEST.on) return;
     var video = document.getElementById('camPrev');
+    if (GEST.busy) { GEST.loopTimer = setTimeout(gestureSendLoop, 16); return; }
     if (video && video.readyState >= 2 && GEST.hands) {
+      GEST.busy = true;
+      var t0 = performance.now();
+      GEST.stage = 'sending';
+      var done = function (err) {
+        GEST.busy = false;
+        GEST.frameMs = Math.round(performance.now() - t0);
+        GEST.frameMsAvg = GEST.frameMsAvg ? (GEST.frameMsAvg * 0.8 + GEST.frameMs * 0.2) : GEST.frameMs;
+        if (err) {
+          GEST.err = String(err.message || err).slice(0, 90);
+          if (!GEST.errShown) { GEST.errShown = 1; showToast('手势模型出错：' + GEST.err); }
+        }
+      };
       try {
         var pr = GEST.hands.send({ image: video });
         GEST.frames++;
-        GEST.stage = 'sending';
-        if (pr && pr.catch) pr.catch(function (e) {
-          GEST.err = String((e && e.message) || e).slice(0, 90);
-          if (!GEST.errShown) { GEST.errShown = 1; showToast('手势模型出错：' + GEST.err); }
-        });
-      } catch (e) {
-        GEST.err = String((e && e.message) || e).slice(0, 90);
-        if (!GEST.errShown) { GEST.errShown = 1; showToast('手势模型出错：' + GEST.err); }
-      }
+        if (pr && pr.then) pr.then(function () { done(null); }, function (e) { done(e); });
+        else done(null);
+      } catch (e) { done(e); }
+      /* 跑完一帧立刻接着送，让节奏跟着真实推理速度走（不再 48ms 盲目堆帧） */
+      GEST.loopTimer = setTimeout(gestureSendLoop, 16);
+      return;
     }
-    GEST.loopTimer = setTimeout(gestureSendLoop, 48);
+    GEST.loopTimer = setTimeout(gestureSendLoop, 60);
   }
 
   function stopGestures() {
+    var wasOn = GEST.on || GEST.ready;
     GEST.on = false;
     GEST.loading = false;
     GEST.cursorOn = false;
@@ -4666,6 +4680,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var btn = document.getElementById('gestBtn');
     if (btn) btn.classList.remove('on');
     setGestLabel('手势控制');
+    GEST.ready = false;
+    if (wasOn && lowResMode) { lowResMode = false; try { resize(); } catch (e) {} }
   }
 
   function loadHandsLib() {
@@ -4698,7 +4714,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var camTimer = 0;
     var getCam0 = (navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
       ? navigator.mediaDevices.getUserMedia({
-          video: { width: 480, height: 360, facingMode: 'user' }, audio: false
+          video: { width: 320, height: 240, frameRate: 30, facingMode: 'user' }, audio: false
         })
       : Promise.reject(new Error('no camera api'));
     /* 浏览器里授权弹窗如果根本弹不出来（内置浏览器常见），别无限等 */
@@ -4732,6 +4748,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       GEST.loading = false;
       GEST.ready = true;
       GEST.stage = 'running';
+      lowResMode = true;
+      try { resize(); } catch (e) {}
       video.classList.add('on');
       var btn = document.getElementById('gestBtn');
       if (btn) btn.classList.add('on');
@@ -4790,7 +4808,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         d.textContent =
           'stage=' + GEST.stage + '  on=' + (GEST.on ? 1 : 0) + '\n' +
           'res=' + GEST.resCalls + '  hits=' + GEST.handHits + '  frames=' + GEST.frames + '\n' +
-          'ext=' + GEST.extV + '  pinch=' + (GEST.pinchV || 0).toFixed(2) + '\n' +
+          'ext=' + GEST.extV + '  pinch=' + (GEST.pinchV || 0).toFixed(2) + '  ms=' + GEST.frameMsAvg.toFixed(0) + '\n' +
           'err=' + (GEST.err || '-');
       }, 300);
     }
