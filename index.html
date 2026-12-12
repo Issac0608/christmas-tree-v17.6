@@ -4421,7 +4421,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     on: false, loading: false, ready: false,
     hands: null, stream: null, loopTimer: 0,
     px: 0, py: 0, tx: 0, ty: 0, seen: false,
-    cursorOn: false, pinch: false,
+    cursorOn: false, pinch: false, pinchAt: 0,
     palmX: null, openT: 0, fistT: 0, lockUntil: 0,
     frames: 0, resCalls: 0, handHits: 0, err: '', pinchV: 1, extV: 0, stage: 'idle',
     busy: false, frameMs: 0, frameMsAvg: 0
@@ -4573,9 +4573,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     GEST.px += (GEST.tx - GEST.px) * 0.24;
     GEST.py += (GEST.ty - GEST.py) * 0.24;
 
-    /* 捏取：合拢时锁定目标，松开时拆开 */
+    /* 捏取：合拢时锁定目标，松开时拆开；照片已经放大时，捏合＝把它收回去 */
     if (pinching) {
-      if (!GEST.pinch) GEST.pinch = true;
+      if (!GEST.pinch) { GEST.pinch = true; GEST.pinchAt = now; }
     } else if (GEST.pinch) {
       GEST.pinch = false;
       if (!photoOpen) {
@@ -4584,6 +4584,11 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           spinYawVel = 0;
           openPhoto(hit);
         }
+      } else if (now > photoOpenAt + 900) {
+        /* 刚打开那一下不算（否则开的那一捏立刻又关掉） */
+        try { closePhoto(); } catch (e) {}
+        GEST.lockUntil = now + 500;
+        showToast('捏合 · 收起照片');
       }
     }
 
