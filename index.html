@@ -4424,7 +4424,13 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   };
 
   var HANDS_VER = '0.4.1675469240';
-  var HANDS_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@' + HANDS_VER + '/';
+  /* 国内网络下 cdn.jsdelivr.net 常被重置，按可达性依次回退 */
+  var HANDS_BASES = [
+    'https://fastly.jsdelivr.net/npm/@mediapipe/hands@' + HANDS_VER + '/',
+    'https://unpkg.com/@mediapipe/hands@' + HANDS_VER + '/',
+    'https://cdn.jsdelivr.net/npm/@mediapipe/hands@' + HANDS_VER + '/'
+  ];
+  var HANDS_BASE = HANDS_BASES[0];
 
   function loadScriptOnce(src, id) {
     return new Promise(function (resolve, reject) {
@@ -4578,6 +4584,20 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     setGestLabel('手势控制');
   }
 
+  function loadHandsLib() {
+    var i = 0;
+    function next() {
+      if (i >= HANDS_BASES.length) return Promise.reject(new Error('cdn'));
+      var b = HANDS_BASES[i]; i++;
+      return loadScriptOnce(b + 'hands.js', 'mpHands' + (i || 1)).then(function () {
+        if (!window.Hands) throw new Error('no Hands');
+        HANDS_BASE = b;
+        return true;
+      }).catch(function () { return next(); });
+    }
+    return next();
+  }
+
   function enableGestures() {
     if (GEST.loading || GEST.on) return;
     GEST.loading = true;
@@ -4597,7 +4617,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       return video.play();
     }).then(function () {
       setGestLabel('加载手势模型…');
-      return loadScriptOnce(HANDS_BASE + 'hands.js', 'mpHands');
+      return loadHandsLib();
     }).then(function () {
       if (!window.Hands) throw new Error('no Hands');
       GEST.hands = new window.Hands({
