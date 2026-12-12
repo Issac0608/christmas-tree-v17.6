@@ -2414,8 +2414,16 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     for (i = 0; i < photoGifts.length; i++) {
       g = photoGifts[i];
       if (!photos[g.photoIdx]) continue;
-      /* 正在被放大到屏幕上的那张，画布这边先让位，免得重影 */
-      if (g.hideUntil && performance.now() < g.hideUntil) continue;
+      /* 正在放大/缩回的那张：只更新它在轨道上的位置，不画出来，免得重影 */
+      if (g.hideUntil && performance.now() < g.hideUntil) {
+        var orbH = t * g.ringSpd + g.ringA0, rrH = SPH_R * (g.pcRad || 1.26);
+        proj(Math.cos(orbH) * Math.cos(g.ringLat) * rrH,
+             SPH_CY + Math.sin(g.ringLat) * rrH,
+             Math.sin(orbH) * Math.cos(g.ringLat) * rrH, pcT);
+        g.cardW = clamp(g.s * treeH * g.persp * 4.4, 44, 126) * 0.80;
+        g.cardSx = pcT.sx; g.cardSy = pcT.sy;
+        continue;
+      }
       var tex = cardTexture(g.photoIdx);
       if (!tex) continue;
       /* 照片挂在球外一圈，自己公转 */
@@ -2823,6 +2831,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   /* ================= 拆礼物看照片 ================= */
   var photoOpen = false;
   var photoOpenAt = 0;
+  var openedFromFloat = false;   /* 这张是不是从浮空小照片放大来的 */
+  var zoomBackRaf = 0;           /* 缩回原位的 rAF */
   var pview = document.getElementById('pview');
   var pcard = document.getElementById('pcard');
   var pimg = document.getElementById('pimg');
@@ -3562,6 +3572,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   function openPhoto(g) {
     if (!photos[g.photoIdx]) return;
     if (photoOpen) return;
+    if (zoomBackRaf) { cancelAnimationFrame(zoomBackRaf); zoomBackRaf = 0; }
     photoOpen = true;
     pendingPhoto = g;
     openSrcX = g.sx; openSrcY = g.sy;
@@ -3981,6 +3992,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (!rect) rect = pcard.getBoundingClientRect();
 
     if (fromGift) {
+      openedFromFloat = false;
       /* —— 礼盒碎成像素粒子，1.5 秒里凝聚成照片 —— */
       pimg.style.opacity = '1';
       /* 粒子必须等照片在页面上量出真实尺寸之后再起飞，否则点阵是零尺寸的 */
@@ -4031,7 +4043,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     /* 粒子先到，照片随后在星尘里浮现 */
     /* 粒子先炸成一片云、光团在正中绽开，照片随后从雾里一点点凝出来：
        一开始只有一团模糊发亮的影子，边缘还在和星尘混在一起，最后才落定成清晰的照片 */
-    var AD = Math.max(1000, Math.min(1500, window.__ANIMDUR || 1250));
+    openedFromFloat = true;
+    var AD = 1800;
+    if (window.__ANIMDUR && window.__ANIMDUR !== 1) AD = Math.min(2200, window.__ANIMDUR);
+    else if (window.__ANIMDUR === 1) AD = 700;
     /* 从被点中的那张小拍立得的位置与大小，一路长到屏幕前 */
     var cRect = pcard.getBoundingClientRect();
     var ccx = cRect.left + cRect.width / 2, ccy = cRect.top + cRect.height / 2;
@@ -4048,7 +4063,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         { transform: 'translate(' + Math.round(flyX * 0.24) + 'px,' + Math.round(flyY * 0.24) + 'px) scale(' + s2.toFixed(4) + ') rotate(' + (rot * 0.16).toFixed(3) + 'rad)', opacity: 1, offset: 0.62 },
         { transform: 'translate(0px,0px) scale(1) rotate(0rad)', opacity: 1, offset: 1 }
       ],
-      { duration: Math.round(AD), easing: 'cubic-bezier(.31,.29,.32,1)', fill: 'both' }
+      { duration: Math.round(AD), easing: 'cubic-bezier(.45,.05,.55,.95)', fill: 'both' }
     );
     /* 调试：?zoomfix=<ms> 把放大动画钉在某一帧 */
     if (window.__ZOOMFIX !== undefined && window.__ZOOMFIX !== null && cardAnim) {
@@ -4073,35 +4088,82 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     };
   }
 
-  function closePhoto() {
+  function endCloseUI() {
+    pview.classList.remove('on');
+    pview.style.opacity = '';
+    pview.style.transition = '';
+    pcard.style.opacity = '';
+    pcard.style.transform = 'scale(1)';
+    pcard.style.transition = '';
+    try { pclose.style.opacity = ''; pclose.style.transition = ''; } catch (e) {}
+    /* 破碎状态下照片保持"打开"，复原之后才合上盒子 */
+    var shattered = shatter.level > 0.12;
+    for (var i = 0; i < photoGifts.length; i++) {
+      photoGifts[i].opened = shattered;
+      photoGifts[i].hideUntil = 0;
+      if (!shattered) photoGifts[i].openAnim = 0;
+    }
+  }
+
+  function closePhoto(immediate) {
     if (!photoOpen) return;
     photoOpen = false;
     if (photoMaskTimer) { clearInterval(photoMaskTimer); photoMaskTimer = 0; }
     photoMaskSeq = [];
     if (cardTimer) { clearTimeout(cardTimer); cardTimer = 0; }
+    var gb = pendingPhoto;
     pendingPhoto = null;
     if (cardAnim) { cardAnim.cancel(); cardAnim = null; }
-    pcard.style.transition = 'transform .46s ease-in, opacity .4s ease-in';
-    pcard.style.transform = 'scale(.9)';
-    pcard.style.opacity = '0';
-    pview.style.transition = 'opacity .34s';
-    pview.style.opacity = '0';
+    if (zoomBackRaf) { cancelAnimationFrame(zoomBackRaf); zoomBackRaf = 0; }
     dotsStop();
     try { flyStop(); } catch (e) {}
     try { pimg.style.maskImage = ''; pimg.style.webkitMaskImage = ''; } catch (e) {}
     ptScatter();
-    setTimeout(function () {
-      pview.classList.remove('on');
-      pview.style.opacity = '';
-      pcard.style.opacity = '';
-      /* 破碎状态下照片保持"打开"，复原之后才合上盒子 */
-      var shattered = shatter.level > 0.12;
-      for (var i = 0; i < photoGifts.length; i++) {
-        photoGifts[i].opened = shattered;
-        photoGifts[i].hideUntil = 0;
-        if (!shattered) photoGifts[i].openAnim = 0;
+
+    if (immediate || !openedFromFloat || !gb) {
+      pcard.style.transition = 'transform .46s ease-in, opacity .4s ease-in';
+      pcard.style.transform = 'scale(.9)';
+      pcard.style.opacity = '0';
+      pview.style.transition = 'opacity .34s';
+      pview.style.opacity = '0';
+      setTimeout(endCloseUI, 780);
+      return;
+    }
+
+    /* 原路缩回：沿着放大时的路线，落回那张浮空的小拍立得上 */
+    pcard.style.transition = 'none';
+    pcard.style.transform = 'none';
+    pcard.style.opacity = '1';
+    var r0 = pcard.getBoundingClientRect();
+    var cx0 = r0.left + r0.width / 2, cy0 = r0.top + r0.height / 2;
+    var bw = Math.max(60, r0.width);
+    var ZMS = 1600;
+    var t0 = performance.now();
+    gb.hideUntil = t0 + ZMS + 80;
+    pview.style.transition = 'none';
+    try { pclose.style.transition = 'opacity .3s'; pclose.style.opacity = '0'; } catch (e) {}
+
+    var step = function () {
+      var q = (performance.now() - t0) / ZMS;
+      if (q > 1) q = 1;
+      var e = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
+      var gx = (gb.cardSx != null) ? gb.cardSx : cx0;
+      var gy = (gb.cardSy != null) ? gb.cardSy : cy0;
+      var sf = Math.max(0.06, ((gb.cardW || 90) / bw));
+      var sc = Math.exp(Math.log(sf) * e);
+      var tx = (gx - cx0) * e, ty = (gy - cy0) * e;
+      var rot = ((gb.tilt || 0) * e).toFixed(3);
+      pcard.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + sc.toFixed(4) + ') rotate(' + rot + 'rad)';
+      pview.style.opacity = String(Math.max(0, 1 - Math.max(0, (e - 0.35) / 0.65)));
+      if (q >= 1) {
+        zoomBackRaf = 0;
+        pcard.style.opacity = '0';
+        endCloseUI();
+        return;
       }
-    }, 780);
+      zoomBackRaf = requestAnimationFrame(step);
+    };
+    zoomBackRaf = requestAnimationFrame(step);
   }
 
   document.getElementById('pclose').addEventListener('click', closePhoto);
@@ -4113,7 +4175,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   /* ================= 右上角：让圣诞树重新出现 ================= */
   var replayBtn = document.getElementById('replayBtn');
   function replayIntro() {
-    if (pendingPhoto) closePhoto();
+    if (pendingPhoto) closePhoto(true);
     if (cardTimer) { clearTimeout(cardTimer); cardTimer = 0; }
     shatter.on = false;
     shatter.target = 0;
