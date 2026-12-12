@@ -166,8 +166,8 @@ body{
 
 /* ---------- 拆礼物看照片 ---------- */
 .pview{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
-  background:radial-gradient(120% 90% at 50% 45%,rgba(6,10,20,.28) 0%,rgba(3,5,12,.62) 72%);
-  backdrop-filter:blur(1.4px)}
+  background:radial-gradient(120% 90% at 50% 45%,rgba(4,7,15,.50) 0%,rgba(2,3,8,.86) 72%);
+  backdrop-filter:blur(3.5px)}
 .pview.on{display:flex}
 .card{
   position:relative;width:min(560px,80vw);max-height:82vh;
@@ -177,7 +177,7 @@ body{
 }
 .card img{
   display:block;width:100%;max-height:82vh;object-fit:contain;
-  background:rgba(9,15,27,.26);border-radius:6px;
+  background:transparent;border-radius:6px;
 }
 .card .cap{display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:14px 6px 2px;font-size:11px;letter-spacing:.18em;
@@ -461,17 +461,41 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     lamp1:   glowSprite('255,186,92', 0.58, 0.34),
     lamp2:   glowSprite('132,236,144', 0.54, 0.34),
     lamp3:   glowSprite('120,190,255', 0.54, 0.34),
-    lamp4:   glowSprite('220,140,255', 0.54, 0.34)
+    lamp4:   glowSprite('220,140,255', 0.54, 0.34),
+    /* 礼物脚下那团软影：烘成一张图，省掉每件礼物每帧新建一个径向渐变 */
+    shadow:  (function () {
+      var c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      var g2 = c.getContext('2d');
+      var rg = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+      rg.addColorStop(0, 'rgba(3,8,18,0.62)');
+      rg.addColorStop(0.62, 'rgba(3,8,18,0.28)');
+      rg.addColorStop(1, 'rgba(3,8,18,0)');
+      g2.fillStyle = rg;
+      g2.fillRect(0, 0, 128, 128);
+      return c;
+    })()
   };
 
+
+  /* 把常用的 sprite 转成 ImageBitmap：drawImage 走这条更快的路径（像素完全一致） */
+  (function toBitmap() {
+    if (!window.createImageBitmap) return;
+    var keys = ['needleA', 'needleB', 'needleC', 'needleD', 'snow', 'spark', 'gold', 'shadow'];
+    for (var i = 0; i < keys.length; i++) {
+      (function (k) {
+        try { createImageBitmap(SPR[k]).then(function (b) { SPR[k] = b; }, function () {}); } catch (e) {}
+      })(keys[i]);
+    }
+  })();
   /* ================= 树体几何 ================= */
   var R = 0.332;
 
   function radiusAt(t) {
-    /* 冷杉的层：每一层下宽上收，拼出带裙边的锥形 */
-    var tierN = 9;
+    /* 冷杉的层：每一层下宽上收，拼出带裙边的锥形（层数调密、裙边更深，轮廓更像真树） */
+    var tierN = 10;
     var u = t * tierN - Math.floor(t * tierN);
-    var skirt = 1.16 - 0.30 * Math.pow(u, 0.78);
+    var skirt = 1.19 - 0.35 * Math.pow(u, 0.80);
     return R * Math.pow(1 - t, 0.90) * skirt;
   }
 
@@ -498,12 +522,14 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var rel = Math.sqrt(x * x + z * z) / rAt;
     needles.push({
       kind: 'n', x: x, y: y, z: z, h: h, spr: spr,
-      size: (0.0058 + Math.random() * 0.0026) * (sizeScale || 1),
+      size: (0.0047 + Math.random() * 0.0021) * (sizeScale || 1),
       alpha: 0.86 + Math.random() * 0.14,
       radRel: clamp(rel, 0, 1.2),
       reveal: 1, rz: 0, sx: 0, sy: 0, persp: 1,
       sd: Math.random() * Math.PI * 2,
-      sr: 0.35 + Math.random() * 0.75
+      sr: 0.35 + Math.random() * 0.75,
+      /* 背侧靠内的针叶每四颗留一颗用来画（另外三颗永远被前面那层挡住） */
+      _q: (needles.length % 4) === 0 ? 1 : 0
     });
   }
 
@@ -530,7 +556,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           var jz = (Math.random() - 0.5) * 0.013;
           var sc = 0.82 + 0.42 * u;
           addNeedle(rr * ca + jx, baseY - droop + jy, rr * sa + jz, t, sc, u > 0.55);
-          if (Math.random() < 0.48) {
+          if (Math.random() < 0.56) {
             addNeedle(rr * ca * 0.80 - sa * 0.007, baseY - droop * 0.78 + 0.004,
                       rr * sa * 0.80 + ca * 0.007, t, sc * 0.9, false);
           }
@@ -547,7 +573,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   })();
 
   (function buildInner() {
-    var innerN = mobile ? 3000 : 3600;
+    var innerN = mobile ? 1550 : 1800;
     for (var i = 0; i < innerN; i++) {
       var t = 1 - Math.pow(Math.random(), 0.85);
       var rad = radiusAt(t) * (0.18 + 0.74 * Math.random());
@@ -558,7 +584,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   (function buildTipCap() {
     /* 上半截单独加密：半径收得很小的地方也要有足够的圆点，树尖才不透空 */
-    var n = mobile ? 1000 : 1400;
+    var n = mobile ? 540 : 700;
     for (var i = 0; i < n; i++) {
       var t = 0.50 + Math.random() * 0.495;
       var rad = radiusAt(t) * (0.10 + 0.90 * Math.random());
@@ -714,10 +740,11 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     decoGifts = [];
     var count = mobile ? 13 : 19;
     for (var i = 0; i < count; i++) {
-      var yy = -0.42 + Math.random() * 0.84;
+      /* 沿高度均匀铺开 + 黄金角错开，礼物不再挤成一坨、也不互相压住 */
+      var yy = -0.44 + (i / Math.max(1, count - 1)) * 0.88 + (Math.random() - 0.5) * 0.045;
       var t = clamp(yy + 0.5, 0, 1);
-      var rad = radiusAt(t) + 0.018 + Math.random() * 0.062;   /* 紧贴树身，绕树旋转 */
-      var th = Math.random() * Math.PI * 2;
+      var rad = radiusAt(t) + 0.024 + Math.random() * 0.052;   /* 紧贴树身，绕树旋转 */
+      var th = i * 2.399963 + 0.72 + (Math.random() - 0.5) * 0.18;
       var sz = (0.012 + Math.random() * 0.019) * (mobile ? 0.86 : 1);
       decoGifts.push(makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), sz, false, 'orbit'));
     }
@@ -737,8 +764,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     groundGifts = [];
     var n = groundCount;
     for (var i = 0; i < n; i++) {
-      var outer = (i % 9 === 0 || i % 9 === 4);
-      var ringR = outer ? (0.30 + Math.random() * 0.14) : (0.175 + Math.random() * 0.10);
+      var outer = (i % 5 === 0 || i % 7 === 0);
+      var ringR = outer ? (0.34 + Math.random() * 0.16) : (0.20 + Math.random() * 0.09);
       var th = (i / n) * Math.PI * 2 + (outer ? 0.42 : 0.13) + (Math.random() - 0.5) * 0.30;
       var s = (0.0135 + Math.random() * 0.0165) * (mobile ? 0.94 : 1) * (n > 44 ? 0.86 : 1);
       var cxr = Math.cos(th), sxr = Math.sin(th);
@@ -849,7 +876,19 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       + band.amp2 * Math.sin(u * 13.0 - t * band.sp * 0.75 + band.ph * 1.7));
   }
 
+  var auroraFrameN = 0;
   function drawAurora(t) {
+    if (window.__ab && window.__ab.aurora) return;
+    /* 极光的形变本来就慢，两帧重画一次肉眼看不出来，却省掉一次全幅模糊 */
+    auroraFrameN = (auroraFrameN + 1) % 3;
+    if (auroraFrameN) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.96;
+      ctx.drawImage(auroraCanvas, -W * 0.02, -H * 0.03, W * 1.04, H * 0.72);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      return;
+    }
     var ac = auroraCtx;
     ac.setTransform(1, 0, 0, 1, 0, 0);
     ac.clearRect(0, 0, AWID, AHEI);
@@ -875,7 +914,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       grd.addColorStop(0.72, 'rgba(' + band.rgb + ',' + (band.a * 0.45) + ')');
       grd.addColorStop(1, 'rgba(' + band.rgb + ',0)');
 
-      ac.filter = 'blur(9px)';
+      ac.filter = 'blur(6px)';
       ac.fillStyle = grd;
       ac.beginPath();
       for (i = 0; i <= 1.0001; i += uStep) {
@@ -896,7 +935,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       ac.fill();
 
       /* 亮边 */
-      ac.filter = 'blur(4px)';
+      ac.filter = 'blur(3px)';
       ac.strokeStyle = 'rgba(' + band.core + ',' + (band.a * 0.55) + ')';
       ac.lineWidth = 3;
       ac.beginPath();
@@ -973,7 +1012,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   /* ================= 雪 / 火花 ================= */
   var flakes = [];
   (function buildSnow() {
-    var count = mobile ? 170 : 300;
+    var count = mobile ? 140 : 250;
     for (var i = 0; i < count; i++) {
       flakes.push({
         x: (Math.random() - 0.5) * 3.4,
@@ -995,7 +1034,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   function buildGroundDust() {
     groundDust.length = 0;
-    var n = mobile ? 2200 : 4600;
+    var n = mobile ? 1500 : 3200;
     for (var i = 0; i < n; i++) {
       var a = Math.random() * Math.PI * 2;
       var rr = 0.26 + Math.pow(Math.random(), 0.58) * 3.05;
@@ -1013,6 +1052,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
 
   function drawGroundDust(t, env) {
+    if (window.__ab && window.__ab.dust) return;
     var i, d;
     for (i = 0; i < groundDust.length; i++) {
       d = groundDust[i];
@@ -1059,17 +1099,21 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
 
   /* ================= 破碎状态（长按触发 / 再长按恢复） ================= */
-  var shatter = { level: 0, target: 0, on: false, holdT: 0 };
+  var shatter = { level: 0, target: 0, on: false, holdT: 0, t0: -1e9 };
   var shock = { t: -1 };
 
   /* ================= 相机 ================= */
-  var cam = { yaw: 0.55, pitch: 0.04, dist: 2.62, effDist: 2.62, sinY: 0, cosY: 1, sinP: 0, cosP: 1 };
-  var targetYaw = 0.55, targetPitch = 0.04, targetDist = 2.62, autoSpin = 0.10;
+  /* 每次刷新都重新挑一个"站位"：树的位置与初始朝向都变一点，刷新后不会总是一个样 */
+  var spawnOffX = (Math.random() - 0.5) * 0.055;
+  var spawnOffY = (Math.random() - 0.5) * 0.035;
+  var spawnYaw = 0.34 + Math.random() * 0.42;
+  var cam = { yaw: spawnYaw, pitch: 0.04, dist: 2.62, effDist: 2.62, sinY: 0, cosY: 1, sinP: 0, cosP: 1 };
+  var targetYaw = spawnYaw, targetPitch = 0.04, targetDist = 2.62, autoSpin = 0.10;
   var spinYawVel = 0;   /* 松手后的惯性角速度（rad/s） */
   var time = 0, intro = 0, last = 0, dt = 0.016;
 
   function resize() {
-    DPR = Math.min(2, window.devicePixelRatio || 1);
+    DPR = Math.min(1.65, window.devicePixelRatio || 1);
     W = window.innerWidth;
     H = window.innerHeight;
     canvas.width = Math.floor(W * DPR);
@@ -1081,12 +1125,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     mobile = W < 820;
     if (mobile) {
       treeH = Math.min(H * 0.50, W * 0.70);
-      cx = W * 0.5;
-      cy = H * 0.575;
+      cx = W * (0.5 + spawnOffX);
+      cy = H * (0.575 + spawnOffY);
     } else {
       treeH = Math.min(H * 0.55, W * 0.42);
-      cx = W * 0.5;
-      cy = H * 0.565;
+      cx = W * (0.5 + spawnOffX);
+      cy = H * (0.565 + spawnOffY);
     }
     /* 手机 / 桌面用不同的礼物数量，切换布局时重建一次 */
     if (giftLayoutMobile !== mobile) {
@@ -1099,6 +1143,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     buildLights();
     buildMountains();
     buildGroundDust();
+    bgDirty = true;
     updateCamMatrix();
     renderFrame();
   }
@@ -1125,6 +1170,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   /* ================= 绘制：天空与地面 ================= */
   function drawSky(t) {
+    if (window.__ab && window.__ab.sky) return;
     for (var i = 0; i < skyStars.length; i++) {
       var s = skyStars[i];
       var tw = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * 0.9 + s.phase));
@@ -1135,6 +1181,28 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  }
+
+  /* ---------- 静态底图缓存 ----------
+     山和地面都不含时间参数，但每帧都要重新建一堆渐变再加裁剪，是全屏最贵的一段。
+     把它们烘成一张不动的底图，每帧只贴一次；只有窗口尺寸或树的位置变了才重建。 ---------- */
+  var bgCv = document.createElement('canvas');
+  var bgCtx = bgCv.getContext('2d');
+  var bgDirty = true;
+  function drawBgLayer() {
+    if (bgDirty) {
+      var bk = ctx;
+      ctx = bgCtx;
+      bgCv.width = canvas.width;
+      bgCv.height = canvas.height;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      drawMountains();
+      drawGround();
+      ctx = bk;
+      bgDirty = false;
+    }
+    ctx.drawImage(bgCv, 0, 0, W, H);
   }
 
   function drawMountains() {
@@ -1257,7 +1325,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
 
   function drawSnow(back) {
+    if (window.__ab && window.__ab.snow) return;
     var spr = SPR.snow;
+    var sAlpha = -1;
     for (var i = 0; i < flakes.length; i++) {
       var f = flakes[i];
       var rx = f.x * cam.cosY - f.z * cam.sinY;
@@ -1271,7 +1341,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       if (sx < -80 || sx > W + 80 || sy < -80 || sy > H + 80) continue;
       var size = f.size * treeH * p * 2.6;
       var depthA = 0.45 + 0.55 * clamp((rz2 + 1) / 2, 0, 1);
-      ctx.globalAlpha = (back ? 0.30 : 0.68) * depthA;
+      var sa = Math.round((back ? 0.30 : 0.68) * depthA * 16) / 16;
+      if (sa !== sAlpha) { ctx.globalAlpha = sa; sAlpha = sa; }
       ctx.drawImage(spr, sx - size / 2, sy - size / 2, size, size);
     }
     ctx.globalAlpha = 1;
@@ -1304,6 +1375,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   /* 树体：一个暗色实体锥，让针叶有"长在树上"的依托 */
   function drawTreeBody(env) {
+    if (window.__ab && window.__ab.body) return;
     /* 不画整块绿色剪影：树身改由实体针叶粒子堆出来，这里只留树脚落地的一圈暗影 */
     var botY = cy + treeH * 0.5;
     var grow = 1 + env * 0.14;
@@ -1327,6 +1399,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   /* 枝干骨架：从树干向外下垂的枝，撑出层次 */
   function drawBranches(env) {
+    if (window.__ab && window.__ab.branch) return;
     brList.length = 0;
     for (var i = 0; i < branchesGeo.length; i++) {
       var b = branchesGeo[i];
@@ -1434,10 +1507,14 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (next === shatter.on) return;
     shatter.on = next;
     shatter.target = next ? 1 : 0;
-    if (next) fireBurst();
+    if (next) {
+      if (shatter.level < 0.06) shatter.t0 = performance.now();
+      fireBurst();
+    }
   }
 
   function drawTreeAndGifts(t) {
+    if (window.__ab && window.__ab.tree) return;
     renderRefs.length = 0;
     var env = shatterEnv();
 
@@ -1556,7 +1633,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       renderRefs.push(gift);
     }
 
-    renderRefs.sort(function (a, b2) { return a.rz - b2.rz; });
+    if (window.__ab && window.__ab.nosort) { /* 诊断用：跳过排序 */ }
+    else renderRefs.sort(function (a, b2) { return a.rz - b2.rz; });
 
     /* 树心暖光，让针叶有体积和温度 */
     ctx.globalCompositeOperation = 'lighter';
@@ -1570,18 +1648,26 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
 
+    var nAlpha = -1;
     for (var r = 0; r < renderRefs.length; r++) {
       var it = renderRefs[r];
       if (it.kind === 'n') {
         if (it.reveal <= 0) continue;
+        /* 转到树背、又贴着树心的针叶，横竖被前面一层挡死，四颗里只画一颗：
+           少了近三成绘制调用，正面看过去一样密 */
+        if (it._q === 0 && it.rz < -0.045 && it.radRel < 0.74) continue;
+        if (window.__ab && window.__ab.needles) continue;
         var depth = 0.28 + 0.72 * (0.5 + it.rz / (2 * R));
-        var size = it.size * treeH * it.persp * 2.82;
+        var size = it.size * treeH * it.persp * 3.62;
         var shellA = 0.78 + 0.22 * clamp(it.radRel, 0, 1);
         if (env > 0) shellA *= (it.soft === undefined ? 1 : it.soft);
         /* 破碎前针叶是"实体"的：不吃半透明，也不靠中心光晕透出来 */
-        ctx.globalAlpha = clamp(depth, 0, 1) * it.reveal * it.alpha * shellA;
+        /* 透明度按 1/12 量化：相邻针叶经常是同一档，省掉大量画布状态切换 */
+        var na = Math.round(clamp(depth, 0, 1) * it.reveal * it.alpha * shellA * 12) / 12;
+        if (na !== nAlpha) { ctx.globalAlpha = na; nAlpha = na; }
         ctx.drawImage(it.spr, it.sx - size / 2, it.sy - size / 2, size, size);
       } else if (it.kind === 'c') {
+        nAlpha = -1;
         /* 灯珠本体：实心彩球 + 一点高光，颜色才看得清（光晕在下一轮 lighter 里加） */
         if (it.reveal <= 0) continue;
         var lp0 = 0.30 + 0.70 * Math.pow(0.5 + 0.5 * Math.sin(t * it.spd - it.phase), 1.7);
@@ -1599,6 +1685,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         ctx.arc(it.sx - rr0 * 0.24, it.sy - rr0 * 0.28, rr0 * 0.34, 0, Math.PI * 2);
         ctx.fill();
       } else if (it.kind === 'g') {
+        nAlpha = -1;
         drawGift(it, t);
       }
     }
@@ -1689,16 +1776,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (g.ground && shatter.level < 0.16) {
       var sw = s * treeH * g.persp * 2.0;
       var syy = g.sy + s * treeH * g.persp * 1.02;
-      ctx.save();
-      ctx.translate(g.sx, syy);
-      ctx.scale(1, 0.40);
-      var shd = ctx.createRadialGradient(0, 0, 0, 0, 0, sw);
-      shd.addColorStop(0, 'rgba(3,8,18,0.58)');
-      shd.addColorStop(0.62, 'rgba(3,8,18,0.26)');
-      shd.addColorStop(1, 'rgba(3,8,18,0)');
-      ctx.fillStyle = shd;
-      ctx.beginPath(); ctx.arc(0, 0, sw, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      ctx.globalAlpha = 0.95;
+      ctx.drawImage(SPR.shadow, g.sx - sw, syy - sw * 0.40, sw * 2, sw * 0.80);
+      ctx.globalAlpha = 1;
     }
 
     for (var i = 0; i < 8; i++) {
@@ -2026,6 +2106,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var garX = [], garY = [], garZ = [];
 
   function drawGarland(t) {
+    if (window.__ab && window.__ab.garland) return;
     var sw = sweepH();
     garX.length = 0; garY.length = 0; garZ.length = 0;
     for (var i = 0; i < bulbs.length; i++) {
@@ -2100,6 +2181,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
 
   function drawShards(d) {
+    if (window.__ab && window.__ab.shards) return;
     for (var i = shards.length - 1; i >= 0; i--) {
       var s = shards[i];
       s.life -= d * s.decay;
@@ -2141,6 +2223,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   /* 炸出来、停在球壳上，跟着镜头一起转 */
   function drawFloatSparks(t) {
+    if (window.__ab && window.__ab.fspark) return;
     var lvl = shatter.level;
     if (lvl < 0.02) return;
     var vis = clamp((lvl - 0.04) / 0.30, 0, 1);
@@ -2166,6 +2249,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   /* 球体本身的存在感：一团中心暗、靠外亮、再向外的雾光，没有轮廓线 */
   function drawShatterHaze() {
+    if (window.__ab && window.__ab.haze) return;
     var lvl = shatter.level;
     if (lvl < 0.18) return;
     var a = clamp((lvl - 0.18) / 0.42, 0, 1);
@@ -2192,64 +2276,138 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   /* 相框始终面向屏幕（绕球公转也看得清），但做成了有厚度的板：往球外错一层暗金侧壁；
      转到光球后面也不隐藏，只是稍微压暗一点。复原时四个边片像折纸一样包起来，
      最后收成一个带丝带的礼盒，再交回真正的礼物盒。 */
-  var cardTexCache = {};
+  var cardTexCache = {}, cardDotCache = {};
+
+  /* 悬浮用的小照片也得是"粒子砌的边"：按同样套路生成一张点阵遮罩，
+     贴图直接擦成碎边，省得每帧再算 */
+  function cardDotMask(cw, ch, seed) {
+    var mc = document.createElement('canvas');
+    mc.width = cw; mc.height = ch;
+    var mg = mc.getContext('2d');
+    var img = mg.createImageData(cw, ch), dt = img.data;
+    var SD = ((seed || 0) * 977 + 13) | 0;
+    function hsh(i) {
+      i = (i ^ 61 ^ SD) ^ (i >>> 16); i += i << 3; i ^= i >>> 4;
+      i = Math.imul(i, 0x27d4eb2d); i ^= i >>> 15;
+      return (i >>> 0) / 4294967295;
+    }
+    var STEP = Math.max(5.0, Math.min(cw, ch) * 0.052);
+    var BAND = 0.200;
+    for (var y = 0; y < ch; y++) {
+      for (var x = 0; x < cw; x++) {
+        var u = (x + 0.5) / cw * 2 - 1, v = (y + 0.5) / ch * 2 - 1;
+        var dd = Math.abs(u) > Math.abs(v) ? Math.abs(u) : Math.abs(v);
+        var i4 = (y * cw + x) * 4;
+        var lim = 0.930 + 0.040 * Math.sin(u * 6.2 + v * 3.1 + 1.3)
+                        + 0.020 * Math.sin(u * 15.0 - v * 9.0 + 3.0);
+        lim = lim > 0.974 ? 0.974 : (lim < 0.876 ? 0.876 : lim);
+        var jag = (hsh(x * 977 + y * 1313 + 5) - 0.5) * 0.032;
+        var a = 0;
+        if (dd <= lim + jag) {
+          var e0 = lim - BAND;
+          if (dd <= e0) a = 1;
+          else {
+            var t2 = (dd - e0) / (BAND + 0.001);
+            if (t2 < 0) t2 = 0; if (t2 > 1) t2 = 1;
+            var gx = ((x + 0.5) % STEP) - STEP / 2;
+            var gy = ((y + 0.5) % STEP) - STEP / 2;
+            var rr = Math.sqrt(gx * gx + gy * gy);
+            var reff = STEP * (0.58 - 0.26 * t2);
+            a = rr <= reff ? 1 - 0.30 * t2 : 0;
+            if (a > 0 && hsh(x * 977 + y * 1313 + 11) < 0.58 * Math.pow(t2, 1.4)) a = 0;
+          }
+        }
+        dt[i4] = dt[i4 + 1] = dt[i4 + 2] = 255;
+        dt[i4 + 3] = (a * 255) | 0;
+      }
+    }
+    mg.putImageData(img, 0, 0);
+    return mc;
+  }
 
   function cardTexture(idx) {
     var im = photoImgs[idx];
     if (!im || !im.naturalWidth) return null;
     var cc = cardTexCache[idx];
     if (cc && cc.img === im) return cc.cv;
-    var cw = 240, ch = 274;
+    /* 拍立得：一整张白相纸，照片压在中间，四边留白、底部留得明显更宽 */
+    var maxEdge = 300;
+    var sc = maxEdge / Math.max(im.naturalWidth, im.naturalHeight);
+    var iw = Math.max(44, Math.round(im.naturalWidth * sc));
+    var ih = Math.max(44, Math.round(im.naturalHeight * sc));
+    var pad = Math.max(5, Math.round(Math.max(iw, ih) * 0.058));
+    var padB = Math.round(pad * 2.6);
+    var cw = iw + pad * 2;
+    var ch = ih + pad + padB;
     var cv = document.createElement('canvas');
     cv.width = cw; cv.height = ch;
     var g2 = cv.getContext('2d');
-    var grad = g2.createLinearGradient(0, 0, cw, ch);
-    grad.addColorStop(0, '#FFF4D4');
-    grad.addColorStop(0.24, '#F2CF8C');
-    grad.addColorStop(0.60, '#C8994F');
-    grad.addColorStop(1, '#7E5A2B');
-    g2.fillStyle = grad;
-    g2.fillRect(0, 0, cw, ch);
-    var vg = g2.createRadialGradient(cw * 0.36, ch * 0.30, cw * 0.04, cw * 0.5, ch * 0.5, cw * 0.94);
-    vg.addColorStop(0, 'rgba(255,255,255,0.14)');
-    vg.addColorStop(0.42, 'rgba(255,255,255,0)');
-    vg.addColorStop(1, 'rgba(46,26,6,0.50)');
-    g2.fillStyle = vg;
-    g2.fillRect(0, 0, cw, ch);
-    g2.strokeStyle = 'rgba(255,249,224,0.94)';
-    g2.lineWidth = 1.6;
-    g2.strokeRect(1.2, 1.2, cw - 2.4, ch - 2.4);
-    var band = 20, ins = 3;
-    g2.strokeStyle = 'rgba(80,50,18,0.75)';
-    g2.lineWidth = 3;
-    g2.strokeRect(band - ins + 1.5, band - ins + 1.5,
-                  cw - (band - ins) * 2 - 3, ch - (band - ins) * 2 - 3);
-    var px = band, py = band, pw = cw - band * 2, ph = ch - band * 2;
-    g2.strokeStyle = 'rgba(255,236,190,0.82)';
-    g2.lineWidth = 1.4;
-    g2.strokeRect(px - 1, py - 1, pw + 2, ph + 2);
-    g2.fillStyle = '#0B1016';
-    g2.fillRect(px, py, pw, ph);
-    var sc = Math.max(pw / im.naturalWidth, ph / im.naturalHeight);
-    var dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
-    g2.drawImage(im, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
-    var rg = g2.createLinearGradient(px, py, px + pw * 0.7, py + ph * 0.7);
-    rg.addColorStop(0, 'rgba(255,255,255,0.24)');
-    rg.addColorStop(0.40, 'rgba(255,255,255,0.05)');
-    rg.addColorStop(1, 'rgba(255,255,255,0)');
-    g2.fillStyle = rg;
-    g2.fillRect(px, py, pw, ph);
+    var rr = Math.max(2, Math.min(cw, ch) * 0.018);
+    function rrect(x, y, w2, h2, r2) {
+      g2.beginPath();
+      g2.moveTo(x + r2, y);
+      g2.lineTo(x + w2 - r2, y);
+      g2.quadraticCurveTo(x + w2, y, x + w2, y + r2);
+      g2.lineTo(x + w2, y + h2 - r2);
+      g2.quadraticCurveTo(x + w2, y + h2, x + w2 - r2, y + h2);
+      g2.lineTo(x + r2, y + h2);
+      g2.quadraticCurveTo(x, y + h2, x, y + h2 - r2);
+      g2.lineTo(x, y + r2);
+      g2.quadraticCurveTo(x, y, x + r2, y);
+      g2.closePath();
+    }
+    /* 相纸底色：偏暖的白，带一点从左上往右下的明暗，不像一张纯白贴纸 */
+    rrect(0.5, 0.5, cw - 1, ch - 1, rr);
+    var pg = g2.createLinearGradient(0, 0, cw * 0.55, ch);
+    pg.addColorStop(0, '#fffdf7');
+    pg.addColorStop(0.52, '#f6f1e4');
+    pg.addColorStop(1, '#e6ddca');
+    g2.fillStyle = pg;
+    g2.fill();
+    g2.strokeStyle = 'rgba(255,255,255,0.55)';
+    g2.lineWidth = Math.max(1, rr * 0.6);
+    g2.stroke();
+    /* 照片本体 */
+    g2.save();
+    rrect(pad, pad, iw, ih, Math.max(1, rr * 0.5));
+    g2.clip();
+    g2.drawImage(im, pad, pad, iw, ih);
+    /* 照片压进相纸的一道细暗边 */
+    g2.strokeStyle = 'rgba(40,32,20,0.26)';
+    g2.lineWidth = Math.max(1, iw * 0.010);
+    rrect(pad, pad, iw, ih, Math.max(1, rr * 0.5));
+    g2.stroke();
+    g2.restore();
     cardTexCache[idx] = { img: im, cv: cv };
     return cv;
   }
 
   var pcT = { sx: 0, sy: 0, rz: 0, p: 1 };
 
+  /* 破碎时照片飞出的时长与节奏：1.5 秒、由快到慢（缓出） */
+  var PC_FLY_DUR = 1500;
+
   function drawPhotoCards(t) {
+    if (window.__ab && window.__ab.cards) return;
     var k = shatter.level;
-    if (k < 0.10) return;
-    var app = clamp((k - 0.10) / 0.18, 0, 1);
-    var fold = clamp((0.55 - k) / 0.42, 0, 1);
+    var opening = shatter.target > 0.5;
+    if (!opening && k < 0.10) return;
+    /* fp: 0 = 还包在树下，1 = 已经飞到轨道上 */
+    var fpMs = (window.__PCFIX !== undefined && window.__PCFIX !== null)
+             ? window.__PCFIX
+             : (performance.now() - shatter.t0);
+    var fp = opening ? clamp(fpMs / PC_FLY_DUR, 0, 1) : 0;
+    var ez = 1 - Math.pow(1 - fp, 2);
+    var app, pack, fold;
+    if (opening) {
+      app  = clamp(fp / 0.04, 0, 1);
+      pack = 1 - ez;
+      fold = clamp(1 - ez / 0.42, 0, 1);
+    } else {
+      app  = clamp((k - 0.10) / 0.18, 0, 1);
+      pack = clamp((0.55 - k) / 0.42, 0, 1);
+      fold = pack;
+    }
     var list = [], i, g;
     for (i = 0; i < photoGifts.length; i++) {
       g = photoGifts[i];
@@ -2263,18 +2421,27 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       proj(Math.cos(orb) * Math.cos(lat) * rr,
            SPH_CY + Math.sin(lat) * rr,
            Math.sin(orb) * Math.cos(lat) * rr, pcT);
-      var wFull = clamp(g.s * treeH * g.persp * 4.4, 44, 126);
-      var cxs = pcT.sx + (g.sx - pcT.sx) * fold;
-      var cys = pcT.sy + (g.sy - pcT.sy) * fold;
-      var w = wFull * (1 - 0.55 * fold);
+      /* 拍立得的白边占了一圈，整体放大一点，里面那张照片才和以前一样大 */
+      var wFull = clamp(g.s * treeH * g.persp * 4.4, 44, 126) * 0.80;
+      var cxs = pcT.sx + (g.sx - pcT.sx) * pack;
+      var cys = pcT.sy + (g.sy - pcT.sy) * pack;
+      var w = wFull * (1 + 0.35 * pack);
       /* 球后的照片不隐藏，只压暗一点 */
       var dim = clamp(0.60 + 0.40 * (0.5 + pcT.rz / (SPH_R * 1.7)), 0.56, 1);
-      list.push({ g: g, x: cxs, y: cys, w: w, h: w * 1.14, rz: pcT.rz,
+      var hPro = w * (tex.height / tex.width);
+      list.push({ g: g, x: cxs, y: cys, w: w, h: hPro, rz: pcT.rz,
                   tex: tex, fold: fold, dim: dim });
       g.cardSx = cxs; g.cardSy = cys;
       g.hitR = Math.max(22, w * 0.52);
     }
     list.sort(function (a, b) { return a.rz - b.rz; });
+    if (window.__pcDBG !== undefined) {
+      window.__pcDBG = { fp: fp, pack: pack, fold: fold, app: app, n: list.length,
+        w: list[0] ? Math.round(list[0].w) : -1,
+        x: list[0] ? Math.round(list[0].x) : -1,
+        y: list[0] ? Math.round(list[0].y) : -1,
+        tex: list[0] ? (list[0].tex.width + 'x' + list[0].tex.height) : '-' };
+    }
     for (i = 0; i < list.length; i++) drawOneCard(list[i], t, app);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -2294,73 +2461,25 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ctx.save();
     ctx.translate(it.x, it.y);
 
-    /* 柔光只打一圈暖金，不糊边 */
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = app * it.dim * (0.15 + 0.05 * Math.sin(t * 1.7 + g.bob)
-                                      + (g === hoverGift ? 0.16 : 0));
-    var gl = w * 1.85;
-    ctx.drawImage(SPR.gold, -gl / 2, -gl / 2, gl, gl);
-    ctx.globalCompositeOperation = 'source-over';
+    /* 拍立得：每张按自己的角度轻轻歪着，像随手夹在灯串上的相片 */
+    var tilt = 0.058 * Math.sin((g.ringA0 || 0) * 1.7 + 0.6);
+    ctx.rotate(tilt);
 
-    /* 框是有厚度的立体板：整块板跟着场景轻轻摆动，侧边露出一条金框的厚度，
-       正面、背面、左右侧面都在，不是一张贴纸 */
-    var yawC = 0.20 * (Math.sin(g.ringA0 || 0) >= 0 ? 1 : -1) + 0.18 * Math.sin(t * 0.52 + (g.ringA0 || 0)) + 0.08 * Math.sin(cam.yaw * 0.85);
-    var cs = Math.cos(yawC), sn = Math.sin(yawC);
-    var dep = w * 0.170;
-    ctx.scale(cs, 1);
-
-    /* 背板：往转动方向偏开屏宽的 6%，形成厚度 */
-    var sOff = -dep * sn / (cs || 0.001);
-    ctx.globalAlpha = app * it.dim * 0.88;
-    ctx.fillStyle = '#2C1B0D';
-    ctx.fillRect(-half + sOff, -hh, w, h);
-
-    /* 侧壁：正面边缘到背面边缘那条带子 */
-    var bx1 = Math.min(half, half + sOff);
-    var bw = Math.abs(sOff);
-    if (bw > 0.6) {
-      var swg = ctx.createLinearGradient(half + sOff, 0, half, 0);
-      swg.addColorStop(0, '#3A240E');
-      swg.addColorStop(0.55, '#8A5E28');
-      swg.addColorStop(1, '#C89A52');
-      if (sOff < 0) {
-        swg = ctx.createLinearGradient(half + sOff, 0, half, 0);
-        swg.addColorStop(0, '#C89A52');
-        swg.addColorStop(0.45, '#8A5E28');
-        swg.addColorStop(1, '#3A240E');
-      }
-      ctx.globalAlpha = app * it.dim * 0.95;
-      ctx.fillStyle = swg;
-      ctx.fillRect(bx1, -hh, bw, h);
-      /* 侧壁的暗边，交代清楚"这一侧是朝里的" */
-      ctx.globalAlpha = app * it.dim * 0.55;
-      ctx.fillStyle = 'rgba(28,16,6,0.9)';
-      ctx.fillRect(bx1 + (sOff > 0 ? 0 : bw - Math.max(1, bw * 0.18)), -hh,
-                   Math.max(1, bw * 0.18), h);
-    }
-
-    /* 上、下两条边的厚度：顶边受光发亮，底边压暗，正对着看也有板厚 */
-    var thg = ctx.createLinearGradient(0, -hh - h * 0.055, 0, -hh);
-    thg.addColorStop(0, '#E0B87A');
-    thg.addColorStop(0.72, '#A97B34');
-    thg.addColorStop(1, '#8E6428');
-    ctx.globalAlpha = app * it.dim * 0.95;
-    ctx.fillStyle = thg;
-    ctx.fillRect(-half, -hh - h * 0.055, w, h * 0.055);
-    var bhg = ctx.createLinearGradient(0, hh, 0, hh + h * 0.05);
-    bhg.addColorStop(0, '#7A5320');
-    bhg.addColorStop(1, '#31200C');
-    ctx.fillStyle = bhg;
-    ctx.fillRect(-half, hh, w, h * 0.05);
-
-    /* 框面 */
+    /* 只用投影把它从夜空里托起来，四周不再撒任何光点 */
     ctx.globalAlpha = app * it.dim;
+    ctx.shadowColor = 'rgba(2,6,14,0.68)';
+    ctx.shadowBlur = Math.max(10, w * 0.22);
+    ctx.shadowOffsetY = Math.max(4, w * 0.080);
     ctx.drawImage(it.tex, -half, -hh, w, h);
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
 
     /* 复原：折纸包起来 */
     if (fold > 0.015) {
       var topH = hh * fold, lwW = half * fold;
-      ctx.globalAlpha = app * it.dim;
+      var fA = app * it.dim * Math.min(1, 0.18 + fold * 1.5);
+      ctx.globalAlpha = fA;
       /* 上片 */
       var tg = ctx.createLinearGradient(0, -hh, 0, -hh + topH);
       tg.addColorStop(0, baseC);
@@ -2374,11 +2493,13 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       ctx.fillStyle = bg2;
       ctx.fillRect(-half, hh - topH - 0.6, w, topH + 0.6);
       /* 左右两片压在上下片之上，像包装纸的搭接 */
+      ctx.globalAlpha = fA;
       ctx.fillStyle = darkC;
       ctx.fillRect(-half, -hh, lwW + 0.6, h);
       var rg2 = ctx.createLinearGradient(half, 0, half - lwW, 0);
       rg2.addColorStop(0, baseC);
       rg2.addColorStop(1, darkC);
+      ctx.globalAlpha = fA;
       ctx.fillStyle = rg2;
       ctx.fillRect(half - lwW - 0.6, -hh, lwW + 0.6, h);
 
@@ -2443,8 +2564,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
     drawSky(time);
     drawAurora(time);
-    drawMountains();
-    drawGround();
+    drawBgLayer();
     drawGroundDust(time, shatter.level);
 
     ctx.globalCompositeOperation = 'lighter';
@@ -2505,10 +2625,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
 
   /* ================= 主循环 ================= */
+  var frameN = 0;
   function frame(now) {
     dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
     last = now;
     time += dt;
+    if (window.__TFIX !== undefined && window.__TFIX !== null) time = window.__TFIX;
     if (intro < 1) intro = Math.min(1, intro + dt / INTRO_DUR);
 
     for (var i = 0; i < allGifts.length; i++) {
@@ -2529,7 +2651,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     }
 
     /* 破碎 / 复原的平滑过渡：炸开快、收回慢 */
-    if (shatter.level !== shatter.target) {
+    if (shatter.level !== shatter.target && window.__PCFIX === undefined) {
       var rate = shatter.target > shatter.level ? 7.0 : 4.2;
       shatter.level += (shatter.target - shatter.level) * Math.min(1, dt * rate);
       if (Math.abs(shatter.target - shatter.level) < 0.004) shatter.level = shatter.target;
@@ -2551,7 +2673,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
     updateSnow(dt);
     updateCamMatrix();
-    renderFrame();
+    /* 看照片时树本来就是停转的、又被弹层压暗，主画布隔一帧画一次，
+       省下来的时间全部让给照片那层粒子，粒子动画就能跑满 60 */
+    frameN++;
+    if (!photoOpen || (frameN & 1) === 0) renderFrame();
     requestAnimationFrame(frame);
   }
 
@@ -2701,47 +2826,158 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var openSrcX = 0, openSrcY = 0;
 
   /* ---------- 照片边缘粒子化：中间成片，越靠外越碎成星尘点阵 ---------- */
-  var photoMaskURL = null;
-  function buildPhotoMask() {
-    var S = 640;
+  var photoMaskURL = null, photoMaskCache = {};
+  var photoMaskTimer = 0, photoMaskSeq = [], photoMaskIdx = 0;
+  /* 点阵的格距跟着照片在屏幕上显示的大小走：大图点更细、小图点更粗，
+     这样不管什么尺寸的照片，边缘的碎点看起来都是同一量级 */
+  function maskStepFor(dispLong) {
+    /* 蒙版长边固定 640，显示出来的圆点直径约 3.2 CSS px 时最像"小粒子" */
+    var s = 1250 / Math.max(200, dispLong);
+    return Math.max(3.0, Math.min(11.0, s));
+  }
+  function buildPhotoMask(ratio, step, seed, heal) {
+    var LONG = 640;
+    var R = ratio > 0.25 && ratio < 4 ? ratio : 1.5;
+    /* heal < 1 时整张片子都还没"长实"：主体也只能由稀疏的点拼出来 */
+    var HL = heal === undefined ? 1 : Math.max(0, Math.min(1, heal));
+    var MW, MH;
+    if (R >= 1) { MW = LONG; MH = Math.max(200, Math.min(1200, Math.round(LONG / R))); }
+    else { MH = LONG; MW = Math.max(200, Math.min(1200, Math.round(LONG * R))); }
+    var SD = ((seed || 0) * 977 + 13) | 0;
     var cv = document.createElement('canvas');
-    cv.width = cv.height = S;
+    cv.width = MW; cv.height = MH;
     var g = cv.getContext('2d');
-    var img = g.createImageData(S, S), dt = img.data;
-    var HS = 0.86, OUT = 1.0;
-    for (var y = 0; y < S; y++) {
-      for (var x = 0; x < S; x++) {
-        var nx = Math.abs((x + 0.5) / S * 2 - 1);
-        var ny = Math.abs((y + 0.5) / S * 2 - 1);
-        var dd = nx > ny ? nx : ny;     /* 到最近一条边的归一化距离 */
-        var a = dd <= HS ? 1 : 0;
-        var i4 = (y * S + x) * 4;
+    var img = g.createImageData(MW, MH), dt = img.data;
+
+    function hsh(i) {
+      i = (i ^ 61 ^ SD) ^ (i >>> 16); i += i << 3; i ^= i >>> 4;
+      i = Math.imul(i, 0x27d4eb2d); i ^= i >>> 15;
+      return (i >>> 0) / 4294967295;
+    }
+    var STEP = Math.max(2.4, step || 4.2);
+    /* 碎点带的厚度固定在照片短边的 5%：不管照片是横是竖、显示多大，
+       照片本体始终保持完整，只是最外那薄薄一圈由小粒子砌成 */
+    var BAND = Math.max(3.0, Math.min(MW, MH) * 0.100);
+    /* 边缘从"细沙"换成"粗粒"：颗粒直径比格距略大，彼此咬在一起，
+       但每颗的半径、位置都随机，轮廓因此是参差的锯齿而不是一条直边 */
+    var BSTEP = Math.max(7.0, BAND * 0.30);
+    var rIn = STEP * 0.74, rOut = STEP * 0.40, soft = STEP * 0.26;
+    /* 轮廓先做一层大圆角：照片的"方"感主要来自四个直角，圆角之后
+       再让碎点把边啃得不齐，就再也看不出是个矩形 */
+    var RC = Math.max(8, Math.min(MW, MH) * 0.095);
+    /* 珠子预先算好：位置抖动、半径（越靠外越大）、以及可能整颗缺席。
+       逐像素只算"到最近珠心的距离"，于是珠子是真正的圆、还能彼此重叠，
+       不会被格子边裁成小方块 */
+    var GX0 = -2, GY0 = -2;
+    var GW = Math.ceil(MW / BSTEP) + 5, GH = Math.ceil(MH / BSTEP) + 5;
+    var gPos = new Float32Array(GW * GH * 2), gRad = new Float32Array(GW * GH);
+    var gC = new Float32Array(GW * GH * 3);
+    function dEdgeAt(px, py) {
+      var qx = Math.abs(px - MW * 0.5) - (MW * 0.5 - RC);
+      var qy = Math.abs(py - MH * 0.5) - (MH * 0.5 - RC);
+      return -(Math.min(Math.max(qx, qy), 0)
+             + Math.sqrt(Math.max(qx, 0) * Math.max(qx, 0) + Math.max(qy, 0) * Math.max(qy, 0)));
+    }
+    for (var gy = 0; gy < GH; gy++) {
+      for (var gx = 0; gx < GW; gx++) {
+        var gi = gy * GW + gx;
+        var ccx = gx + GX0, ccy = gy + GY0;
+        var bh = hsh(ccx * 137 + ccy * 43 + 5);
+        var bx = (ccx + 0.5 + (hsh(ccx * 73 + ccy * 991 + 21) - 0.5) * 1.16) * BSTEP;
+        var by = (ccy + 0.5 + (hsh(ccx * 17 + ccy * 311 + 91) - 0.5) * 1.16) * BSTEP;
+        gPos[gi * 2] = bx; gPos[gi * 2 + 1] = by;
+        var tt = 1 - dEdgeAt(bx, by) / (BAND * 0.88 + 0.001);
+        if (tt < 0) tt = 0; else if (tt > 1) tt = 1;
+        if (bh > 0.10 + 0.42 * tt) { gRad[gi] = 0; continue; }
+        /* 内圈细密、贴住照片本体；外圈粗大、稀疏，最后一颗颗化进夜色 */
+        gRad[gi] = BSTEP * (0.174 + 0.126 * tt) * (0.55 + 1.05 * hsh(ccx * 211 + ccy * 617 + 17));
+        gC[gi * 3] = (hsh(ccx * 419 + ccy * 733 + 31) - 0.5) * 0.55;
+        gC[gi * 3 + 1] = (hsh(ccx * 883 + ccy * 53 + 59) - 0.5) * 0.50;
+        gC[gi * 3 + 2] = (hsh(ccx * 97 + ccy * 449 + 71) - 0.5) * 0.42;
+      }
+    }
+    for (var y = 0; y < MH; y++) {
+      for (var x = 0; x < MW; x++) {
+        var i4 = (y * MW + x) * 4;
         dt[i4] = dt[i4 + 1] = dt[i4 + 2] = 255;
+        var a = 0;
+        /* 到最近一条画布边的像素距离 */
+        var qx = Math.abs(x + 0.5 - MW * 0.5) - (MW * 0.5 - RC);
+        var qy = Math.abs(y + 0.5 - MH * 0.5) - (MH * 0.5 - RC);
+        var dOut = Math.min(Math.max(qx, qy), 0)
+                 + Math.sqrt(Math.max(qx, 0) * Math.max(qx, 0) + Math.max(qy, 0) * Math.max(qy, 0));
+        var dE = -dOut;      /* 到圆角轮廓的向内距离 */
+        if (dE > 0.5) {
+          /* 带的宽窄沿边走波浪，再叠一层逐像素毛刺，边缘才像被一粒粒啃出来的 */
+          /* 带宽只在 10% 附近小幅起伏：轮廓形状固定，换蒙版时变的是那圈粒子本身，
+             而不是整张照片被啃掉多少 */
+          var wv = 0.5 * Math.sin((x / MW) * 8.1 + (y / MH) * 6.3 + (x / MW) * (y / MH) * 5.7 + 1.4)
+                 + 0.5 * Math.sin((x / MW) * 16.3 - (y / MH) * 12.7 + 2.1);
+          var bnd = BAND * (0.78 + 0.24 * wv
+                     + 0.07 * Math.sin((x / MW) * 41.7 - (y / MH) * 33.1 + 0.7)
+                     + 0.05 * Math.sin((x / MW) * 67.3 + (y / MH) * 53.1 + 0.9));
+          /* 咬口只用平滑波浪，不用格子硬块：硬块会在渐变边上留下一排小方块 */
+          if (dE > bnd) {
+            /* 主体：长实之后是一整片；还没长实之前先按更粗的网格打点 */
+            if (HL >= 0.995) {
+              /* 照片边缘不要一条硬线：紧贴点带的那一圈让它慢慢透出夜色，
+                 照片像自己"化"进粒子，而不是被一刀切出来的方块 */
+              a = 1;
+            }
+            else {
+              var HSTEP = STEP * (1.0 + 1.75 * (1 - HL));
+              var hgx = ((x + 0.5) % HSTEP) - HSTEP / 2;
+              var hgy = ((y + 0.5) % HSTEP) - HSTEP / 2;
+              var hrr = Math.sqrt(hgx * hgx + hgy * hgy);
+              var hr0 = STEP * (0.50 + 0.22 * HL);
+              a = hrr <= hr0 ? (0.72 + 0.28 * HL) : 0;
+              if (a > 0 && hsh(x * 977 + y * 1313 + 17) > 0.66 + 0.34 * HL) a = 0;
+            }
+          } else {
+            /* 带内：一圈真圆珠子。内圈细密咬住照片本体，外圈越来越大、越来越稀，
+               轮廓因此是参差的大颗粒齿口，而不是缩了一圈的方框 */
+            var t = 1 - dE / (bnd + 0.001);
+            if (t < 0) t = 0; else if (t > 1) t = 1;
+            var cgx = Math.floor((x + 0.5) / BSTEP) + 2, cgy = Math.floor((y + 0.5) / BSTEP) + 2;
+            var bestQ = 1e9, bestI = -1;
+            for (var oy = -2; oy <= 2; oy++) {
+              var rgy = cgy + oy;
+              if (rgy < 0 || rgy >= GH) continue;
+              var row = rgy * GW;
+              for (var ox = -2; ox <= 2; ox++) {
+                var colx = cgx + ox;
+                if (colx < 0 || colx >= GW) continue;
+                var gix = row + colx, rr = gRad[gix];
+                if (rr <= 0) continue;
+                var dx3 = x + 0.5 - gPos[gix * 2], dy3 = y + 0.5 - gPos[gix * 2 + 1];
+                var q3 = (dx3 * dx3 + dy3 * dy3) / (rr * rr);
+                if (q3 < bestQ) { bestQ = q3; bestI = gix; }
+              }
+            }
+            var sof2 = 0.14;
+            /* 底层：照片本身在这 10% 里平滑淡出，所以边缘没有一条硬线，也不会露出黑洞 */
+            var base = Math.pow(1 - t, 1.55);
+            var aa2 = base;
+            if (bestI >= 0) {
+              /* 颗粒只做正圆：只用"到珠心的距离"判定，不再揉形状 */
+              var bA = 1 - 0.85 * Math.pow(t, 1.25);   /* 越靠照片外沿，这颗颗粒越透明 */
+              if (bestQ <= 1) { if (bA > aa2) aa2 = bA; }
+              else if (bestQ <= 1 + sof2) {
+                var ba2 = bA * (1 - (bestQ - 1) / sof2);
+                if (ba2 > aa2) aa2 = ba2;
+              }
+            }
+            /* 最外 2%（带厚的 1/5）留白：不显示照片，也不落颗粒 */
+            var ec = 0.80 + (hsh(x * 613 + y * 241 + 83) - 0.5) * 0.07;
+            if (t > ec) aa2 = 0;
+            else if (t > ec - 0.07) aa2 *= (ec - t) / 0.07;
+            a = aa2 < 0 ? 0 : aa2;
+          }
+        }
         dt[i4 + 3] = (a * 255) | 0;
       }
     }
     g.putImageData(img, 0, 0);
-    function hsh(i) {
-      i = (i ^ 61) ^ (i >>> 16); i += i << 3; i ^= i >>> 4;
-      i = Math.imul(i, 0x27d4eb2d); i ^= i >>> 15;
-      return (i >>> 0) / 4294967295;
-    }
-    /* 最外一圈碎成星尘点：越靠外越稀、越小，形成照片边缘的粒子化轮廓 */
-    for (var gy = -10; gy < S; gy += 10) {
-      for (var gx = -10; gx < S; gx += 10) {
-        var px = gx + 10 * hsh(gx * 131 + gy * 977 + 7);
-        var py = gy + 10 * hsh(gx * 31 + gy * 4019 + 913);
-        var qx = Math.abs(px / S * 2 - 1), qy = Math.abs(py / S * 2 - 1);
-        var d2 = qx > qy ? qx : qy;
-        if (d2 < HS - 0.06) continue;
-        var k = (1.01 - d2) / (1.01 - HS);
-        if (hsh(gx * 13 + gy * 271 + 41) > 0.14 + 0.86 * k) continue;
-        g.beginPath();
-        g.arc(px, py, 1.5 + 2.8 * k, 0, 6.2831853);
-        g.fillStyle = 'rgba(255,255,255,' + (0.42 + 0.52 * k).toFixed(3) + ')';
-        g.fill();
-      }
-    }
     return 'url("' + cv.toDataURL('image/png') + '")';
   }
 
@@ -2749,9 +2985,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var ptCv = document.getElementById('pburst');
   var ptCtx = ptCv.getContext('2d');
   var ptParts = [], ptRaf = 0, ptW = 0, ptH = 0, ptLive = false;
+  var ptFlash = { x: 0, y: 0, r: 0, t0: -9999 };
   var ptBall = { x: 0, y: 0, r: 0 };
   var ptP1 = { sx: 0, sy: 0, rz: 0, p: 1 }, ptP2 = { sx: 0, sy: 0, rz: 0, p: 1 };
-  var PT_COLS = ['#ffd79a', '#ffe9c4', '#fff7ea', '#bfe6ff', '#ffc98a'];
+  var PT_COLS = ['#ffd79a', '#ffe9c4', '#fff7ea', '#bfe6ff', '#ffc98a', '#b6f2c4', '#ff9a7a'];
 
   function ptResize() {
     ptW = window.innerWidth; ptH = window.innerHeight;
@@ -2769,42 +3006,175 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ptBall.r = Math.max(40, Math.abs(ptP2.sx - ptP1.sx) * 1.06);
   }
 
+  var ptPix = null, ptPixW = 0, ptPixH = 0;
+  /* 把照片缩成小图读一遍像素，粒子的颜色就取自照片自己的边缘，砌出来的边才和照片是一体的 */
+  function ptGrabColors() {
+    ptPix = null;
+    try {
+      var nw = pimg.naturalWidth, nh = pimg.naturalHeight;
+      if (!nw || !nh) return;
+      var LONG = 96;
+      var w = nw >= nh ? LONG : Math.max(8, Math.round(LONG * nw / nh));
+      var h = nw >= nh ? Math.max(8, Math.round(LONG * nh / nw)) : LONG;
+      var c2 = document.createElement('canvas');
+      c2.width = w; c2.height = h;
+      var g2 = c2.getContext('2d');
+      g2.drawImage(pimg, 0, 0, w, h);
+      ptPix = g2.getImageData(0, 0, w, h).data;
+      ptPixW = w; ptPixH = h;
+    } catch (e) { ptPix = null; }
+  }
+  function ptColAt(fx, fy) {
+    if (ptPix) {
+      var X = Math.max(0, Math.min(ptPixW - 1, (fx * ptPixW) | 0));
+      var Y = Math.max(0, Math.min(ptPixH - 1, (fy * ptPixH) | 0));
+      var o = (Y * ptPixW + X) * 4;
+      if (ptPix[o + 3] > 10) {
+        var r = ptPix[o], gg = ptPix[o + 1], b = ptPix[o + 2];
+        var lum = r * 0.30 + gg * 0.59 + b * 0.11;
+        var k = lum < 72 ? 72 / Math.max(1, lum) : 1;
+        if (k > 2.3) k = 2.3;
+        return 'rgb(' + Math.min(255, (r * k) | 0) + ',' + Math.min(255, (gg * k) | 0) + ',' + Math.min(255, (b * k) | 0) + ')';
+      }
+    }
+    return PT_COLS[(Math.random() * PT_COLS.length) | 0];
+  }
+
   function ptStart(rect, oy) {
     ptResize();
+    ptGrabColors();
     var cx1 = rect.left + rect.width / 2, cy1 = rect.top + rect.height / 2;
     var hw = Math.max(20, rect.width / 2), hh = Math.max(20, rect.height / 2);
+    var pw = hw * 2, ph = hh * 2;
     var now = performance.now();
+    /* 照片越大，围绕它的星尘也按比例放大一些，小图上又不至于糊成一团 */
+    var szK = clamp(rect.width / 520, 0.86, 1.55);
+    /* 粒子带的厚度同样锁在照片短边的 5%，和照片边缘那圈点阵厚度对齐 */
+    var THICK = Math.min(rect.width, rect.height) * 0.10;
+    var band = clamp(THICK * 0.55, 3.0, 11.0);
     ptParts.length = 0;
-    var N = 430;
+    /* 一颗光团先在照片的位置绽开，照片像是从这团光里凝出来的 */
+    ptFlash = { x: cx1, y: cy1, r: Math.max(hw, hh) * 1.55, t0: now };
+    var N = 38;
     for (var i = 0; i < N; i++) {
-      var th = Math.random() * 6.2831853;
-      var ex = Math.cos(th), ey = Math.sin(th);
-      var mx = Math.max(Math.abs(ex), Math.abs(ey));
-      var inset = Math.random() < 0.32 ? Math.random() * 0.42 : Math.random() * 0.05;
-      var sc = (1 - inset) / mx;
-      var tx = cx1 + ex * hw * sc, ty = cy1 + ey * hh * sc;
-      var sx, sy;
-      if (oy) {
-        var a2 = Math.random() * 6.2831853;
-        var rr = ptBall.r * Math.sqrt(Math.random()) * 0.82;
-        sx = ptBall.x + Math.cos(a2) * rr * 1.12;
-        sy = ptBall.y + Math.sin(a2) * rr * 0.84;
+      /*
+       * 三种角色：
+       * zone 0 云核——先铺满整个照片面，堆出一片跟着呼吸的粒子云；
+       * zone 1 边沿——长期守在照片轮廓上，持续"分解—飘散—重组"；
+       * zone 2 外飘——散到照片外的夜空里，把轮廓打成不规则的雾边
+       */
+      /* 现在只要两种：开场铺满照片的云核、长期守在边缘的大粒子（不再往远处飘） */
+      var zone = i < N * 0.34 ? 0 : 1;
+      var fx = 0.5, fy = 0.5, nx = 0, ny = 0;
+      var tx, ty;
+      if (zone === 1) {
+        /* 落点贴着照片那道点阵边（约 0.9 半宽处），而不是rect的硬边 */
+        var EDGE = 0.958;
+        var rv = Math.random() * (pw * 2 + ph * 2);
+        var side, t;
+        if (rv < pw) { side = 0; t = rv / pw; }
+        else if (rv < pw * 2) { side = 1; t = (rv - pw) / pw; }
+        else if (rv < pw * 2 + ph) { side = 2; t = (rv - pw * 2) / ph; }
+        else { side = 3; t = (rv - pw * 2 - ph) / ph; }
+        /*
+         * jit 是沿法向的抖动：一半往里压进照片点阵带，一半往外飘到照片外的夜色里，
+         * 这样一条边看过去是"实心照片—点阵—星尘—夜空"的过渡，而不是一条直边
+         */
+        var jit = Math.random() * 22 - 9;    /* -9 ~ +13 px：多数压在照片边缘里，少数探出去 */
+        if (side === 0) { tx = cx1 + (t - 0.5) * pw * EDGE; ty = cy1 - hh * EDGE + jit; nx = 0; ny = -1; fx = t; fy = 0.02; }
+        else if (side === 1) { tx = cx1 + (t - 0.5) * pw * EDGE; ty = cy1 + hh * EDGE + jit; nx = 0; ny = 1; fx = t; fy = 0.98; }
+        else if (side === 2) { tx = cx1 - hw * EDGE + jit; ty = cy1 + (t - 0.5) * ph * EDGE; nx = -1; ny = 0; fx = 0.02; fy = t; }
+        else { tx = cx1 + hw * EDGE + jit; ty = cy1 + (t - 0.5) * ph * EDGE; nx = 1; ny = 0; fx = 0.98; fy = t; }
+      } else if (zone === 0) {
+        /* 云核：铺在照片面里，边缘略密、中心略疏，像一团刚落下的星雾 */
+        fx = Math.random(); fy = Math.random();
+        var rr0 = Math.sqrt(Math.random());
+        var ang0 = Math.random() * 6.2831853;
+        tx = cx1 + Math.cos(ang0) * rr0 * hw * 0.88;
+        ty = cy1 + Math.sin(ang0) * rr0 * hh * 0.88;
+        nx = Math.cos(ang0); ny = Math.sin(ang0);
       } else {
-        var a3 = Math.random() * 6.2831853, r3 = 22 * Math.sqrt(Math.random());
-        sx = cx1 + Math.cos(a3) * r3;
-        sy = cy1 + Math.sin(a3) * r3;
+        /* 外飘：从轮廓再往外推开一段，方向带切向偏斜，轮廓因此糊成一团不规则星雾 */
+        var EDGEO = 0.958;
+        var rv2 = Math.random() * (pw * 2 + ph * 2);
+        var s2, t2;
+        if (rv2 < pw) { s2 = 0; t2 = rv2 / pw; }
+        else if (rv2 < pw * 2) { s2 = 1; t2 = (rv2 - pw) / pw; }
+        else if (rv2 < pw * 2 + ph) { s2 = 2; t2 = (rv2 - pw * 2) / ph; }
+        else { s2 = 3; t2 = (rv2 - pw * 2 - ph) / ph; }
+        var off = 6 + Math.random() * 15;
+        var skew = (Math.random() - 0.5) * THICK * 1.1;
+        if (s2 === 0) { tx = cx1 + (t2 - 0.5) * pw * EDGEO + skew; ty = cy1 - hh * EDGEO - off; nx = 0; ny = -1; fx = t2; fy = 0.03; }
+        else if (s2 === 1) { tx = cx1 + (t2 - 0.5) * pw * EDGEO + skew; ty = cy1 + hh * EDGEO + off; nx = 0; ny = 1; fx = t2; fy = 0.97; }
+        else if (s2 === 2) { tx = cx1 - hw * EDGEO - off; ty = cy1 + (t2 - 0.5) * ph * EDGEO + skew; nx = -1; ny = 0; fx = 0.03; fy = t2; }
+        else { tx = cx1 + hw * EDGEO + off; ty = cy1 + (t2 - 0.5) * ph * EDGEO + skew; nx = 1; ny = 0; fx = 0.97; fy = t2; }
       }
+      var sx, sy;
+      /* 粒子不从某个球心冒出来，而是从整棵树里飞出来：
+         沿线按锥形分布，多数落在枝梢（轮廓一带），少数从树芯深处飞出 */
+      var bh = treeH * 0.50;
+      var vv = Math.pow(Math.random(), 0.62);        /* 越靠树底越多，因为那里宽 */
+      var yy = -bh + vv * 2 * bh;
+      var halfW = treeH * 0.315 * Math.min(1, 0.10 + vv * 1.05);
+      var ang = Math.random() * 6.2831853;
+      var radK = Math.random() < 0.58 ? (0.62 + 0.38 * Math.random())
+                                     : Math.sqrt(Math.random()) * 0.72;
+      sx = cx + Math.cos(ang) * halfW * radK + (Math.random() - 0.5) * 5;
+      sy = cy + yy + Math.sin(ang) * halfW * radK * 0.92 + (Math.random() - 0.5) * 5;
       ptParts.push({
         x0: sx, y0: sy, x1: tx, y1: ty,
         cx: (sx + tx) / 2 + (Math.random() - 0.5) * 160,
         cy: (sy + ty) / 2 + (Math.random() - 0.5) * 160 - 46,
-        t0: now + Math.random() * 200,
-        dur: 660 + Math.random() * 420,
-        al: 0.32 + Math.random() * 0.42,
-        sz: 0.55 + Math.random() * 1.45,
+        t0: now + Math.random() * 300,
+        dur: 780 + Math.random() * 640,
+        al: 0.22 + Math.random() * 0.18,
+        sz: 0.9 + Math.pow(Math.random(), 1.55) * 1.8,   /* 只留细星尘，主角交给边缘那圈颗粒 */
         ph: Math.random() * 6.2831853,
-        c1: PT_COLS[(Math.random() * PT_COLS.length) | 0],
-        keep: i < 205, out: false, ot: 0, odur: 0
+        /* 颜色七成取照片自己的边，三成掺一点星尘亮色，边缘才在照片上也看得出来 */
+        c1: (Math.random() < 0.45) ? PT_COLS[(Math.random() * PT_COLS.length) | 0] : ptColAt(fx, fy),
+        keep: true, out: false, ot: 0, odur: 0,
+        zone: zone, nx: nx, ny: ny,
+        /* 到位之后的常驻循环：离边距离、单圈时长、相位、沿线滑动幅度 */
+        co: zone === 2 ? (10.0 + Math.random() * 14.0) : (zone === 1 ? (1.5 + Math.random() * 6.0) : 0),
+        cdur: 1200 + Math.random() * 1900,
+        cph: Math.random() * 1600,
+        sw: zone === 1 ? Math.min(THICK * 0.55, 0.7 + Math.random() * 3.6) : 3,
+        /* 每颗粒子的进出节奏指数都不同：有的贴着边急闪，有的慢悠悠飘出去 */
+        cvar: 0.45 + Math.random() * 1.95
+      });
+    }
+    /* 虚化边缘的内圈：一层自己在"生—漂—散"的颗粒。
+       它们沿照片四条边均匀排开，贴在内侧 10% 的带里，各自错开相位，
+       所以照片这一圈始终在不断地长出颗粒、又把颗粒散掉 */
+    var M = 120;
+    var thick3 = Math.min(rect.width, rect.height) * 0.10;
+    for (var k = 0; k < M; k++) {
+      var rv3 = Math.random() * (pw * 2 + ph * 2);
+      var s3, t3;
+      if (rv3 < pw) { s3 = 0; t3 = rv3 / pw; }
+      else if (rv3 < pw * 2) { s3 = 1; t3 = (rv3 - pw) / pw; }
+      else if (rv3 < pw * 2 + ph) { s3 = 2; t3 = (rv3 - pw * 2) / ph; }
+      else { s3 = 3; t3 = (rv3 - pw * 2 - ph) / ph; }
+      var E3 = 0.985;
+      var bx3, by3, nx3, ny3, fxx, fyy;
+      if (s3 === 0) { bx3 = cx1 + (t3 - 0.5) * pw * E3; by3 = cy1 - hh * E3; nx3 = 0; ny3 = -1; fxx = t3; fyy = 0.03; }
+      else if (s3 === 1) { bx3 = cx1 + (t3 - 0.5) * pw * E3; by3 = cy1 + hh * E3; nx3 = 0; ny3 = 1; fxx = t3; fyy = 0.97; }
+      else if (s3 === 2) { bx3 = cx1 - hw * E3; by3 = cy1 + (t3 - 0.5) * ph * E3; nx3 = -1; ny3 = 0; fxx = 0.03; fyy = t3; }
+      else { bx3 = cx1 + hw * E3; by3 = cy1 + (t3 - 0.5) * ph * E3; nx3 = 1; ny3 = 0; fxx = 0.97; fyy = t3; }
+      ptParts.push({
+        x1: bx3, y1: by3, x0: bx3, y0: by3, cx: bx3, cy: by3,
+        t0: now + Math.random() * 1600, dur: 1,
+        al: 0.40 + Math.random() * 0.42,
+        sz: 1.8 + Math.pow(Math.random(), 1.5) * 3.6,
+        ph: Math.random() * 6.2831853,
+        c1: (Math.random() < 0.18) ? PT_COLS[(Math.random() * PT_COLS.length) | 0] : ptColAt(fxx, fyy),
+        keep: true, out: false, ot: 0, odur: 0, zone: 3,
+        nx: nx3, ny: ny3,
+        co: thick3 * 1.00,                 /* 出生时往照片里压进多深 */
+        sw: 1.2 + Math.random() * 3.4,     /* 沿边的横向漂移 */
+        cvar: 1,
+        lph: Math.random() * 4000,         /* 各自错开的生命相位 */
+        ldur: 620 + Math.random() * 980    /* 一颗从"长出来"到"散掉"的时长 */
       });
     }
     ptLive = true;
@@ -2837,6 +3207,19 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var now = performance.now(), alive = 0;
     ptCtx.clearRect(0, 0, ptW, ptH);
     ptCtx.globalCompositeOperation = 'lighter';
+    /* 开场那团光：从照片正中绽开、撑大、化掉，照片就像从这团星雾里凝出来 */
+    var fq = (now - ptFlash.t0) / 980;
+    if (fq >= 0 && fq < 1) {
+      var fr = ptFlash.r * (0.26 + 0.92 * fq);
+      var fa = (1 - fq) * (1 - fq) * 0.46;
+      var gr = ptCtx.createRadialGradient(ptFlash.x, ptFlash.y, 0, ptFlash.x, ptFlash.y, fr);
+      gr.addColorStop(0, 'rgba(255,251,242,' + fa.toFixed(3) + ')');
+      gr.addColorStop(0.42, 'rgba(255,236,208,' + (fa * 0.42).toFixed(3) + ')');
+      gr.addColorStop(1, 'rgba(255,232,206,0)');
+      ptCtx.globalAlpha = 1;
+      ptCtx.fillStyle = gr;
+      ptCtx.fillRect(ptFlash.x - fr, ptFlash.y - fr, fr * 2, fr * 2);
+    }
     for (var i = 0; i < ptParts.length; i++) {
       var P = ptParts[i];
       if (now < P.t0) { alive++; continue; }
@@ -2854,24 +3237,77 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           var e3 = 1 - Math.pow(1 - p, 3), u3 = 1 - e3;
           x = u3 * u3 * P.x0 + 2 * u3 * e3 * P.cx + e3 * e3 * P.x1;
           y = u3 * u3 * P.y0 + 2 * u3 * e3 * P.cy + e3 * e3 * P.y1;
-          a = P.al * (0.2 + 0.8 * p);
+          a = P.al * (0.55 + 0.45 * p);
         } else {
           if (!P.keep) continue;
-          x = P.x1 + Math.sin(now * 0.0016 + P.ph) * 2.7;
-          y = P.y1 + Math.cos(now * 0.0013 + P.ph * 1.4) * 2.7;
-          a = P.al * (0.36 + 0.34 * Math.sin(now * 0.0019 + P.ph * 1.7));
+          var age = now - (P.t0 + P.dur);
+          if (P.zone === 0) {
+            /* 云核：照片凝实的过程中慢慢让位——先是一整片呼吸的星雾，
+               照片清晰起来时它们逐渐淡下去，最后只在画面里留一层极淡的底噪 */
+            var k0 = age < 0 ? 0 : Math.min(1, age / ((window.__ANIMDUR || 1620) * 1.5));
+            var wob = 1 - 0.55 * k0;
+            x = P.x1 + Math.sin(now * 0.0012 + P.ph) * 7 * wob;
+            y = P.y1 + Math.cos(now * 0.0009 + P.ph * 1.3) * 6 * wob;
+            a = P.al * (0.95 - 0.82 * k0) * (0.62 + 0.38 * Math.sin(now * 0.0025 + P.ph * 1.9));
+          } else {
+            /* 边沿与外飘：各自按自己的节律循环——
+               贴边最亮，沿法向飘出去时逐渐变淡（分解），再飘回来重新贴边变亮（重组），
+               每一颗的相位都错开，所以照片四边一直在被粒子拆开、又拼回去 */
+            if (P.zone === 3) {
+              /* 一颗颗粒的一生：在虚边内圈"长出来"（尺寸由小到大、亮度由 0 到满），
+                 然后沿法向朝外漂过那道虚边，一边变淡一边消散，走完再从内侧重生 */
+              var lq = ((now - P.t0 + P.lph) / P.ldur) % 1;
+              if (lq < 0) lq += 1;
+              var lr = 0.5 - 0.5 * Math.cos(6.2831853 * lq);   /* 0→1→0 */
+              var d3 = -P.co * (1 - lr);     /* 只在照片本体的虚边里漂，不越过边线 */
+              var s3 = Math.sin(now * 0.0014 + P.ph) * P.sw * lr;
+              x = P.x1 + P.nx * d3 - P.ny * s3;
+              y = P.y1 + P.ny * d3 + P.nx * s3;
+              a = P.al * Math.pow(Math.sin(Math.PI * lq), 0.42);
+              P.szm = 0.34 + 0.66 * lr;
+              if (a <= 0.03) continue;
+            } else {
+            var cq = ((now - P.t0 - P.dur + P.cph) / P.cdur) % 1;
+            if (cq < 0) cq += 1;
+            var cw = Math.pow(Math.max(0, Math.sin(Math.PI * cq)), P.cvar);
+            var dd = P.co * cw + (P.zone === 2 ? P.co * 0.45 : 0);
+            var sw = Math.sin(now * 0.0011 + P.ph) * P.sw;
+            x = P.x1 + P.nx * dd - P.ny * sw;
+            y = P.y1 + P.ny * dd + P.nx * sw;
+            a = P.al * (1 - 0.50 * cw) * (0.66 + 0.44 * Math.sin(now * 0.0026 + P.ph * 1.9));
+            }
+          }
         }
       }
       if (a <= 0.03) continue;
       alive++;
-      ptCtx.globalAlpha = Math.min(1, a * 0.20);
+      /* 飞行时带一小截拖尾，看得出是从树里甩出来的 */
+      if (!P.out && P.px !== undefined && p < 1) {
+        ptCtx.globalAlpha = Math.min(1, a * 0.30);
+        ptCtx.strokeStyle = P.c1;
+        ptCtx.lineWidth = Math.max(0.8, P.sz * 0.55);
+        ptCtx.beginPath();
+        ptCtx.moveTo(P.px, P.py);
+        ptCtx.lineTo(x, y);
+        ptCtx.stroke();
+      }
+      P.px = x; P.py = y;
+      /* 外层柔光 + 实心颗粒：大颗粒才有"照片正在被粒子啃开"的观感 */
+      var szm = P.szm === undefined ? 1 : P.szm;
       ptCtx.fillStyle = P.c1;
+      ptCtx.globalAlpha = Math.min(1, a * 0.20);
       ptCtx.beginPath();
-      ptCtx.arc(x, y, P.sz * 2.7, 0, 6.2831853);
+      ptCtx.arc(x, y, P.sz * szm * (P.zone === 3 ? 2.2 : 1.5), 0, 6.2831853);
       ptCtx.fill();
-      ptCtx.globalAlpha = Math.min(1, a * 1.05);
+      ptCtx.globalAlpha = Math.min(1, a * 0.92);
       ptCtx.beginPath();
-      ptCtx.arc(x, y, Math.max(0.5, P.sz * 0.8), 0, 6.2831853);
+      ptCtx.arc(x, y, P.sz * szm, 0, 6.2831853);
+      ptCtx.fill();
+      /* 亮核：中心留一点暖白，颗粒看起来是发光的碎石而不是灰点 */
+      ptCtx.fillStyle = 'rgba(255,250,242,1)';
+      ptCtx.globalAlpha = P.zone === 3 ? 0 : Math.min(1, a * 0.80);
+      ptCtx.beginPath();
+      ptCtx.arc(x - P.sz * szm * 0.17, y - P.sz * szm * 0.17, Math.max(0.8, P.sz * szm * 0.40), 0, 6.2831853);
       ptCtx.fill();
     }
     ptCtx.globalAlpha = 1;
@@ -2884,6 +3320,228 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     }
   }
 
+
+  /* ---------- 照片本体：一整块由像素粒子拼成的画面 ----------
+     把照片按约 3px 的格子采样成颜色表，每帧按格子的随机相位重写 alpha：
+     每个像素块自己"亮起来—暗下去"，整张照片因此一直在被像素颗粒组成、又散开；
+     越靠照片外沿/四角越透明，边缘自己就化进夜色，不需要再切一刀。 */
+  var dotCv = null, dotCtx = null, dotW = 0, dotH = 0;
+  var dotPts = null, dotN = 0, dotRaf = 0, dotMask = null, dotMaskCtx = null, dotBand = 0, dotOp = -1;
+  function buildEdgeMask(W, H) {
+    var k = 0.5;
+    var MW = Math.max(8, Math.round(W * k)), MH = Math.max(8, Math.round(H * k));
+    var cv = document.createElement('canvas');
+    cv.width = MW; cv.height = MH;
+    var g = cv.getContext('2d');
+    var im = g.createImageData(MW, MH), d = im.data;
+    var short = Math.min(MW, MH), EB = short * 0.07;
+    for (var y = 0; y < MH; y++) {
+      for (var x = 0; x < MW; x++) {
+        var i4 = (y * MW + x) * 4;
+        var de = Math.min(x + 0.5, MW - x - 0.5, y + 0.5, MH - y - 0.5);
+        var a = 1;
+        if (de < EB) {
+          /* 照片本体在这 7% 里退成一层底影，颗粒落在上面；最外 2% 整段淡出去 */
+          var t = de / EB;
+          var fin = t < 0.28 ? t / 0.28 : 1;
+          var base = 0.05 + 0.42 * t;
+          var up = t > 0.80 ? (t - 0.80) / 0.20 : 0;
+          up = up * up * (3 - 2 * up);
+          a = (base + (1 - base) * up) * (0.12 + 0.88 * fin);
+        }
+        d[i4] = d[i4 + 1] = d[i4 + 2] = 255;
+        d[i4 + 3] = (a * 255) | 0;
+      }
+    }
+    g.putImageData(im, 0, 0);
+    return 'url("' + cv.toDataURL('image/png') + '")';
+  }
+
+  function dhash(i) {
+    i = Math.imul(i ^ 61, 0x27d4eb2d);
+    i ^= i >>> 15;
+    i = Math.imul(i, 0x2545f491);
+    i ^= i >>> 13;
+    return (i >>> 0) / 4294967295;
+  }
+
+  var dotRawImg = null, dotRawSrc = '';
+
+  function dotsBuild() {
+    var W = pimg.clientWidth, H = pimg.clientHeight;
+    if (!(W > 40 && H > 40)) return;
+    if (!pimg.complete || !pimg.naturalWidth) return;
+    var pr = Math.min(2, window.devicePixelRatio || 1);
+    if (!dotCv) {
+      dotCv = document.createElement('canvas');
+      dotCv.id = 'pdots';
+      dotCv.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;';
+      pcard.appendChild(dotCv);
+    }
+    dotW = W; dotH = H;
+    dotCv.width = Math.round(W * pr);
+    dotCv.height = Math.round(H * pr);
+    dotCv.style.width = W + 'px';
+    dotCv.style.height = H + 'px';
+    dotCtx = dotCv.getContext('2d');
+    /* 圆点遮罩：先把照片按原样铺满，再用圆点阵挖出来 —— 颜色 100% 来自照片，也不读像素 */
+    if (!dotMask) { dotMask = document.createElement('canvas'); dotMaskCtx = dotMask.getContext('2d'); }
+    dotMask.width = dotCv.width; dotMask.height = dotCv.height;
+    dotBand = Math.min(W, H) * 0.07;
+    /* 点阵：间距约短边 /34，每颗带随机偏移，所以不是整齐网格 */
+    var STEP = Math.max(7, Math.min(11, Math.min(W, H) / 34));
+    var GW = Math.max(4, Math.round(W / STEP)), GH = Math.max(4, Math.round(H / STEP));
+    var sX = W / GW, sY = H / GH;
+    var pts = [], rc = pcard.getBoundingClientRect();
+    var csx = openSrcX - rc.left, csy = openSrcY - rc.top;
+    if (!(csx === csx && csx > -W * 3 && csx < W * 4)) { csx = W * 0.5; csy = H * 0.5; }
+    var c0x = W * 0.5, c0y = H * 0.5;
+    var vdx = csx - c0x, vdy = csy - c0y, vdl = Math.sqrt(vdx * vdx + vdy * vdy) || 1;
+    var dxn = vdx / vdl, dyn = vdy / vdl, twd = Math.min(W, H) * 0.22;
+    for (var gy = 0; gy < GH; gy++) {
+      for (var gx = 0; gx < GW; gx++) {
+        var q = gy * GW + gx;
+        var jx = (dhash(q * 131 + 7) - 0.5) * sX * 0.62;
+        var jy = (dhash(q * 587 + 13) - 0.5) * sY * 0.62;
+        var x = (gx + 0.5) * sX + jx, y = (gy + 0.5) * sY + jy;
+        var de = Math.min(x, W - x, y, H - y);
+        pts.push({
+          x: x, y: y, de: de, e: de < dotBand ? 1 : 0,
+          r: Math.min(sX, sY) * (0.23 + 0.12 * dhash(q * 37 + 11)),
+          ph: dhash(q * 61 + 19) * 6.2831853,
+          sp: 1.10 + dhash(q * 89 + 23) * 2.40,
+          kill: 0.02 + dhash(q * 97 + 29) * 0.42,
+          del: dhash(q * 113 + 31) * 0.40,
+          s0x: Math.min(W, Math.max(0, c0x + dxn * twd + (dhash(q * 149 + 37) - 0.5) * W * 0.55)),
+          s0y: Math.min(H, Math.max(0, c0y + dyn * twd + (dhash(q * 173 + 41) - 0.5) * H * 0.55))
+        });
+      }
+    }
+    dotPts = pts; dotN = pts.length;
+    window.__pts = pts;
+    if (!dotRaf) dotRaf = requestAnimationFrame(dotsTick);
+  }
+
+  function dotsTick() {
+    dotRaf = 0;
+    if (!photoOpen || !dotN || !dotMask) return;
+    var now = performance.now();
+    var AD = (window.__ANIMDUR || 1250);
+    var kRaw = (now - photoOpenAt) / AD;
+    var k = kRaw < 0 ? 0 : (kRaw > 1 ? 1 : kRaw);
+    if (window.__kFix !== undefined && window.__kFix !== null) k = window.__kFix; /* 调试：冻结入场进度 */
+    var pr = dotCv.width / dotW;
+    dotCtx.setTransform(1, 0, 0, 1, 0, 0);
+    dotCtx.clearRect(0, 0, dotCv.width, dotCv.height);
+    if (!window.__dotsRaw) {
+      /* 关键：不能用 pimg 取色 —— 元素自身的 CSS 渐隐 mask 会被一起画进 canvas，
+         导致圆点颜色被飞掉。这里用一张干净的原图副本取色，圆点才是原图色。 */
+      if (!dotRawImg || dotRawSrc !== pimg.src) {
+        dotRawSrc = pimg.src;
+        dotRawImg = new Image();
+        dotRawImg.onload = function () { dotPts && (dotRaf || (dotRaf = requestAnimationFrame(dotsTick))); };
+        dotRawImg.src = dotRawSrc;
+      }
+      if (dotRawImg && dotRawImg.complete && dotRawImg.naturalWidth) {
+        if ('filter' in dotCtx) dotCtx.filter = 'brightness(1.38) saturate(1.10)';
+        dotCtx.drawImage(dotRawImg, 0, 0, dotCv.width, dotCv.height);
+        if ('filter' in dotCtx) dotCtx.filter = 'none';
+      }
+    }
+    dotMaskCtx.setTransform(1, 0, 0, 1, 0, 0);
+    dotMaskCtx.clearRect(0, 0, dotMask.width, dotMask.height);
+    dotMaskCtx.setTransform(pr, 0, 0, pr, 0, 0);
+    dotMaskCtx.fillStyle = '#fff';
+    var tt = (window.__ttFix !== undefined && window.__ttFix !== null) ? window.__ttFix : now * 0.001; /* 调试：冻结相位 */
+    for (var i = 0; i < dotN; i++) {
+      var p = dotPts[i];
+      var a, x, y, r, a0 = 1;
+      if (k < 1) {
+        /* 入场：每颗圆点从卡片那边飞过来，按自己的节奏落位，一颗接一颗堆成照片 */
+        var ki = k * (1.55 + p.del);
+        ki = ki > 1 ? 1 : ki;
+        ki = ki * ki * (3 - 2 * ki);
+        x = p.s0x + (p.x - p.s0x) * ki;
+        y = p.s0y + (p.y - p.s0y) * ki;
+        r = p.r * (0.35 + 0.65 * ki);
+        a = ki < 0.07 ? 0 : 0.55 + 0.45 * ki;
+        if (!p.e) {
+          /* 照片本体浮上来的同时，整片点阵从内圈开始淡掉 */
+          var fq = (k - 0.72) / 0.28;
+          if (fq > 0) { if (fq >= 1) continue; a *= 1 - fq * fq * (3 - 2 * fq); }
+        }
+      } else {
+        /* 稳定后：只有最外 7% 这一圈留下，圆点自己生成又自己散掉 */
+        if (!p.e) {
+          /* 收尾：整片点阵按从外到内淡出，露出清晰照片，只留最外 7% 这一圈 */
+          var fo = (k - 0.78) / 0.22;
+          if (fo >= 1) continue;
+          if (fo > 0) { a0 = 1 - fo * fo * (3 - 2 * fo); } else { a0 = 1; }
+        }
+        var sv = 0.5 + 0.5 * Math.sin(tt * p.sp + p.ph);
+        var live = sv < p.kill ? 0 : 0.40 + 0.60 * ((sv - p.kill) / (1 - p.kill));
+        a = live * (p.e ? 1 : a0);
+        r = p.r * (0.72 + 0.50 * sv);
+        if (!p.e && a <= 0.02) continue;
+        x = p.x + Math.sin(tt * 0.8 + p.ph) * p.r * 0.45;
+        y = p.y + Math.cos(tt * 1.1 + p.ph * 1.4) * p.r * 0.45;
+      }
+      if (a <= 0.02) continue;
+      var aa = a > 1 ? 1 : a;
+      /* 每颗点带一圈很淡的光晕，边缘才像一颗颗浮着的小光粒，而不是贴在照片上的色斑 */
+      dotMaskCtx.globalAlpha = aa * 0.26;
+      dotMaskCtx.beginPath();
+      dotMaskCtx.arc(x, y, r * 1.85, 0, 6.2831853);
+      dotMaskCtx.fill();
+      dotMaskCtx.globalAlpha = aa;
+      dotMaskCtx.beginPath();
+      dotMaskCtx.arc(x, y, r < 0.6 ? 0.6 : r, 0, 6.2831853);
+      dotMaskCtx.fill();
+    }
+    dotMaskCtx.globalAlpha = 1;
+    if (window.__dotsRaw) {
+      /* 调试：只看圆点遮罩本身 */
+      dotCtx.drawImage(dotMask, 0, 0);
+    } else {
+      dotCtx.globalCompositeOperation = 'destination-in';
+      dotCtx.drawImage(dotMask, 0, 0);
+      dotCtx.globalCompositeOperation = 'source-over';
+      /* 再给边缘的点补一点自发光：深色背景上也要看得出是一颗颗浮着的粒子 */
+      if (k >= 1) {
+        dotCtx.globalCompositeOperation = 'lighter';
+        for (var j = 0; j < dotN; j++) {
+          var q2 = dotPts[j];
+          if (!q2.e) continue;
+          var sv2 = 0.5 + 0.5 * Math.sin(tt * q2.sp + q2.ph);
+          var lv2 = sv2 < q2.kill ? 0 : 0.40 + 0.60 * ((sv2 - q2.kill) / (1 - q2.kill));
+          if (lv2 <= 0.02) continue;
+          dotCtx.globalAlpha = 0.14 * lv2;
+          dotCtx.fillStyle = '#fff';
+          dotCtx.beginPath();
+          dotCtx.arc(q2.x, q2.y, q2.r * 1.55, 0, 6.2831853);
+          dotCtx.fill();
+        }
+        dotCtx.globalAlpha = 1;
+        dotCtx.globalCompositeOperation = 'source-over';
+      }
+    }
+    /* 圆点立起来之后照片本体再浮上来 */
+    var po = k < 0.50 ? 0 : (k - 0.50) / 0.34;
+    po = po > 1 ? 1 : (po < 0 ? 0 : po);
+    if (dotOp !== po) { dotOp = po; pimg.style.opacity = String(po); }
+    dotRaf = requestAnimationFrame(dotsTick);
+  }
+
+  function dotsStop() {
+    if (dotRaf) { cancelAnimationFrame(dotRaf); dotRaf = 0; }
+    pimg.style.opacity = '';
+    dotOp = -1;
+    if (dotCtx && dotCv) {
+      dotCtx.setTransform(1, 0, 0, 1, 0, 0);
+      dotCtx.clearRect(0, 0, dotCv.width, dotCv.height);
+    }
+    dotPts = null; dotN = 0;
+  }
 
   function showToast(txt) {
     var el = document.getElementById('toast');
@@ -2914,22 +3572,370 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     }
 
     if (cardTimer) clearTimeout(cardTimer);
-    cardTimer = setTimeout(function () { cardTimer = 0; showCard(); }, shattered ? 90 : 300);
+    cardTimer = setTimeout(function () { cardTimer = 0; showCard(); }, shattered ? 90 : 80);
+  }
+
+  /* ================= 礼物盒碎成像素粒子 → 凝聚成照片 =================
+     礼盒炸开的那一下，盒里的照片先被拆成一堆圆形像素点，全部从礼盒位置飞出来，
+     各自落回照片上属于自己的那一小块，1.5 秒堆成一张完整的照片。
+     每个点是一次性烘好的小圆片（图集 A 里各占一格），每帧只做一次 drawImage。 */
+  var flyCv = null, flyCtx = null, flyRaf = 0, flyPts = null, flyT0 = 0,
+      flyAtlas = null, flyCell = 0, flyRect = null, flyDpr = 1, flyPitch = 12,
+      flyOn = false, flyDur = 1420, flyP1 = 0.33, flyP2 = 0.85, flyRevT0 = 0, flyRevMs = 300;
+
+  function flyEnsure() {
+    if (flyCv) return;
+    flyCv = document.createElement('canvas');
+    flyCv.id = 'pfly';
+    flyCv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1;display:block';
+    try { pview.insertBefore(flyCv, pview.firstChild); } catch (e) { pview.appendChild(flyCv); }
+    flyCtx = flyCv.getContext('2d');
+    pcard.style.zIndex = '2';
+  }
+
+  function flyStart(rect, fx, fy, img, fromR) {
+    flyEnsure();
+    flyStop(1);
+    flyOn = true;
+    /* 可调项：控制台改 window.PHOTO_FX.xxx，重新点开照片生效 */
+    var FX = window.PHOTO_FX || (window.PHOTO_FX = {});
+    var FLY_MS = window.__FLYDUR || (FX.flyMs || 1350);       /* 每一颗在路上的时长 */
+    var ARR = (FX.arriveMs != null ? FX.arriveMs : 1900);     /* 落位先后：中心 → 最外圈 */
+    var GROW_MS = FX.growMs || 800;                           /* 一颗从碎屑长到满格用的时间 */
+    var REV_MS = FX.revMs || 600;                             /* 照片化出来的过渡（和长大尾部重叠） */
+    var OVL = (FX.revOverlap != null ? FX.revOverlap : 320);  /* 显影提前量：越长越柔和 */
+    var FILLL = (FX.fillLow != null ? FX.fillLow : 0.48);      /* 满格半径下限 = 点距 × 这个值 */
+    var FILLH = (FX.fillHigh != null ? FX.fillHigh : 0.58);    /* 满格半径上限 = 点距 × 这个值 */
+    var HOLD = (FX.holdMs != null ? FX.holdMs : 0);           /* 落位后停顿多久才开始长大 */
+    var DEN = (FX.density != null ? FX.density : 2.0);          /* 点阵密度：>1 更密更小 */
+    flyRevMs = REV_MS;
+    flyDpr = Math.min(2, window.devicePixelRatio || 1);
+    var VW = window.innerWidth, VH = window.innerHeight;
+    flyCv.width = Math.round(VW * flyDpr);
+    flyCv.height = Math.round(VH * flyDpr);
+    flyCv.style.display = 'block';
+    flyCtx.setTransform(flyDpr, 0, 0, flyDpr, 0, 0);
+    flyCtx.clearRect(0, 0, VW, VH);
+    flyRect = { x: rect.left, y: rect.top, w: rect.width, h: rect.height };
+
+    /* 点阵：贴着照片终态铺一层，粒度细一点，看起来才是"像素点" */
+    var W2 = rect.width, H2 = rect.height;
+    var minE = Math.min(W2, H2);
+    var step = Math.max(2.5, Math.min(13, minE / 46 / DEN));
+    var cols = Math.max(4, Math.round(W2 / step));
+    var rows = Math.max(4, Math.round(H2 / step));
+    var cap = FX.cap || 12000;
+    if (cols * rows > cap) {
+      var ff = Math.sqrt((cols * rows) / cap);
+      step *= ff;
+      cols = Math.max(4, Math.round(W2 / step));
+      rows = Math.max(4, Math.round(H2 / step));
+    }
+    if (cols * rows > 7600 && flyDpr > 1) {
+      flyDpr = 1;
+      flyCv.width = Math.round(VW);
+      flyCv.height = Math.round(VH);
+      flyCtx.setTransform(1, 0, 0, 1, 0, 0);
+      flyCtx.clearRect(0, 0, VW, VH);
+    }
+    var sX = W2 / cols, sY = H2 / rows;
+    var rMax = Math.min(sX, sY);
+    flyPitch = Math.min(sX, sY);
+    /* 碎屑级颗粒（比上一版大 40%），后面还会一边飞一边长大把照片铺满 */
+    var rDot = Math.max(0.7, rMax * (FX.dotScale || 0.077));
+    flyCell = 12;
+
+    var N = cols * rows;
+    var ac = Math.max(1, Math.ceil(Math.sqrt(N)));
+    var ar = Math.ceil(N / ac);
+    var atlas = document.createElement('canvas');
+    atlas.width = ac * flyCell;
+    atlas.height = ar * flyCell;
+    var ag = atlas.getContext('2d');
+    var nw = img.naturalWidth || 0, nh = img.naturalHeight || 0;
+    var ok = !!(nw && nh);
+
+    var br = Math.max(20, Math.min(90, fromR || minE * 0.18));
+    var cnx = rect.left + W2 * 0.5, cny = rect.top + H2 * 0.5;
+    var pts = [];
+    for (var gy = 0; gy < rows; gy++) {
+      for (var gx = 0; gx < cols; gx++) {
+        var q = gy * cols + gx;
+        var u = (gx + 0.5 + (dhash(q * 71 + 3) - 0.5) * 0.5) / cols;
+        var v = (gy + 0.5 + (dhash(q * 197 + 5) - 0.5) * 0.5) / rows;
+        if (u < 0.004) u = 0.004;
+        if (u > 0.996) u = 0.996;
+        if (v < 0.004) v = 0.004;
+        if (v > 0.996) v = 0.996;
+        var tx = rect.left + u * W2, ty = rect.top + v * H2;
+        /* rn：0 = 照片正中，1 = 四角，用来排"中心先、越往外越晚"的先后 */
+        var ddx = (tx - cnx) / (W2 * 0.5), ddy = (ty - cny) / (H2 * 0.5);
+        var rn = Math.sqrt(ddx * ddx + ddy * ddy) / 1.41421356;
+        if (rn > 1) rn = 1;
+        var rr2 = rDot * (0.84 + 0.22 * dhash(q * 631 + 23));
+        var ang = dhash(q * 313 + 11) * 6.2831853;
+        var rd = Math.sqrt(dhash(q * 419 + 17)) * br;
+        var sx = fx + Math.cos(ang) * rd;
+        var sy = fy + Math.sin(ang) * rd;
+        var dx = tx - sx, dy = ty - sy;
+        var dlen = Math.sqrt(dx * dx + dy * dy) || 1;
+        var bulge = (dhash(q * 523 + 19) - 0.5) * Math.min(200, dlen * 0.5);
+
+        /* 烘这一颗小圆片 */
+        var ax = (q % ac) * flyCell, ay = Math.floor(q / ac) * flyCell;
+        var ccx = ax + flyCell / 2, ccy = ay + flyCell / 2;
+        ag.save();
+        ag.beginPath();
+        ag.arc(ccx, ccy, 6, 0, 6.2831853);
+        ag.clip();
+        if (ok) {
+          var swN = (2 * rr2 / W2) * nw, shN = (2 * rr2 / H2) * nh;
+          if (swN < 1) swN = 1;
+          if (shN < 1) shN = 1;
+          var sxN = u * nw - swN / 2, syN = v * nh - shN / 2;
+          if (sxN < 0) sxN = 0;
+          if (syN < 0) syN = 0;
+          if (sxN > nw - swN) sxN = Math.max(0, nw - swN);
+          if (syN > nh - shN) syN = Math.max(0, nh - shN);
+          /* 颗粒太小，稍微提亮一点才看得见 */
+          try { ag.filter = 'brightness(1.26) saturate(1.06)'; } catch (e) {}
+          ag.drawImage(img, sxN, syN, swN, shN, ccx - 6, ccy - 6, 12, 12);
+          try { ag.filter = 'none'; } catch (e) {}
+        } else {
+          ag.fillStyle = '#f4efe0';
+          ag.fillRect(ccx - 6, ccy - 6, 12, 12);
+        }
+        ag.restore();
+
+        pts.push({
+          sx: sx, sy: sy, tx: tx, ty: ty,
+          cx: (sx + tx) * 0.5 + (-dy / dlen) * bulge,
+          cy: (sy + ty) * 0.5 + (dx / dlen) * bulge,
+          ax: ax, ay: ay,
+          r: rr2,
+          rFull: flyPitch * (FILLL + (FILLH - FILLL) * dhash(q * 907 + 37)),
+          rn: rn,
+          delay: (0.02 + 0.98 * rn) * ARR * (0.95 + 0.05 * dhash(q * 733 + 29)),
+          dur: FLY_MS * (0.95 + 0.10 * dhash(q * 829 + 31)),
+          gs: 0, gd: GROW_MS
+        });
+      }
+    }
+    /* 时间轴：谁先落位谁先长大，最后一颗长满再显影 */
+    var lastEnd = 0, firstLand = 1e9;
+    for (var pi = 0; pi < pts.length; pi++) {
+      var pp = pts[pi];
+      pp.gs = pp.delay + pp.dur + HOLD;
+      if (pp.gs < firstLand) firstLand = pp.gs;
+      if (pp.gs + pp.gd > lastEnd) lastEnd = pp.gs + pp.gd;
+    }
+    flyRevT0 = Math.max(firstLand, lastEnd - OVL);
+    flyDur = Math.max(600, flyRevT0 + REV_MS);
+    flyP1 = firstLand / flyDur;
+    flyP2 = flyRevT0 / flyDur;
+
+    flyAtlas = atlas;
+    flyPts = pts;
+    flyT0 = performance.now();
+    if (!flyRaf) flyRaf = requestAnimationFrame(flyTick);
+  }
+
+  function flyTick() {
+    flyRaf = 0;
+    if (!flyOn || !flyPts) return;
+    var now = performance.now();
+    var el = now - flyT0;
+    if (window.__FLYFIX !== undefined && window.__FLYFIX !== null) el = window.__FLYFIX;
+    var P = el / flyDur;
+    if (P > 1) P = 1;
+    if (window.__FLYFIX !== undefined && window.__FLYFIX !== null) {
+      var cr = el < flyRevT0 ? 0 : Math.min(1, (el - flyRevT0) / (flyRevMs || 1));
+      var ca = cr * cr * (3 - 2 * cr);
+      if (window.__flyOp !== ca) { window.__flyOp = ca; pcard.style.opacity = String(ca); }
+    }
+    var VW = window.innerWidth, VH = window.innerHeight;
+    flyCtx.setTransform(flyDpr, 0, 0, flyDpr, 0, 0);
+    flyCtx.clearRect(0, 0, VW, VH);
+
+    var p0 = flyPts[0];
+    /* 盒子炸开的一瞬间，先在原地炸一小团暖光 */
+    if (el < 320 && p0) {
+      var fb = 1 - el / 320;
+      var fr2 = 26 + 104 * (el / 320);
+      var fg = flyCtx.createRadialGradient(p0.sx, p0.sy, 0, p0.sx, p0.sy, fr2);
+      fg.addColorStop(0, 'rgba(255,246,220,' + (0.60 * fb * fb).toFixed(3) + ')');
+      fg.addColorStop(1, 'rgba(255,238,196,0)');
+      flyCtx.fillStyle = fg;
+      flyCtx.beginPath();
+      flyCtx.arc(p0.sx, p0.sy, fr2, 0, 6.2831853);
+      flyCtx.fill();
+    }
+
+    /* 谁先落位谁先长大：第一颗落位的那一刻起，生长波从中心一路推到四角 */
+    /* 照片化出来：点按"中心先隐、外圈后隐"的次序淡出，和照片淡入交叠 */
+    var RV0 = flyRevT0, RVS = flyRevMs || 1;
+
+    flyCtx.globalCompositeOperation = 'source-over';
+    for (var i = 0; i < flyPts.length; i++) {
+      var p = flyPts[i];
+      var lt = (el - p.delay) / p.dur;
+      if (lt <= 0) continue;
+      var x, y, a;
+      if (lt >= 1) {
+        x = p.tx; y = p.ty; a = 1;
+      } else {
+        var e1 = Math.pow(lt, 0.86);
+        var ie = 1 - e1;
+        x = ie * ie * p.sx + 2 * ie * e1 * p.cx + e1 * e1 * p.tx;
+        y = ie * ie * p.sy + 2 * ie * e1 * p.cy + e1 * e1 * p.ty;
+        a = Math.min(1, lt * 5);
+      }
+      /* 淡出：内圈先走，外圈晚一点，用 smoothstep 走缓 */
+      if (el > RV0) {
+        var fq = (el - RV0 - p.rn * RVS * 0.30) / (RVS * 0.70);
+        if (fq >= 1) continue;
+        if (fq > 0) { fq = fq * fq * (3 - 2 * fq); a *= 1 - fq; }
+      }
+      if (a <= 0.02) continue;
+      /* 刚起飞时只有一小点，飞到位也还小；随后整批一起长大，直到铺满照片 */
+      var sr = p.r * (lt >= 1 ? 1 : (0.42 + 0.58 * Math.min(1, lt * 1.6)));
+      var gv = (el - p.gs) / (p.gd || 1);
+      if (gv > 0) {
+        if (gv > 1) gv = 1;
+        gv = gv * gv * (3 - 2 * gv);
+        sr += (p.rFull - sr) * gv;
+      }
+      flyCtx.globalAlpha = a;
+      flyCtx.drawImage(flyAtlas, p.ax, p.ay, flyCell, flyCell,
+                       x - sr, y - sr, sr * 2, sr * 2);
+    }
+    flyCtx.globalAlpha = 1;
+
+    if (el >= flyDur) {
+      flyOn = false;
+      flyCtx.clearRect(0, 0, VW, VH);
+      if (flyCv) flyCv.style.display = 'none';
+      flyPts = null;
+      flyAtlas = null;
+      try { enterDone(); } catch (e) {}
+      return;
+    }
+    flyRaf = requestAnimationFrame(flyTick);
+  }
+
+  function flyStop(keep) {
+    flyOn = false;
+    if (flyRaf) { cancelAnimationFrame(flyRaf); flyRaf = 0; }
+    flyPts = null;
+    if (flyCv && flyCtx) {
+      flyCtx.setTransform(1, 0, 0, 1, 0, 0);
+      flyCtx.clearRect(0, 0, flyCv.width, flyCv.height);
+      if (!keep) flyCv.style.display = 'none';
+    }
+  }
+
+  /* 粒子全部落位：照片显影完成。放大完成后照片上不再有任何粒子 */
+  function enterDone() {
+    if (!photoOpen) return;
+    pcard.style.transform = 'scale(1)';
+    pcard.style.opacity = '1';
+    pcard.style.filter = '';
+    if (cardAnim) { cardAnim.cancel(); cardAnim = null; }
+    pimg.style.opacity = '1';
+    dotOp = -1;
+    photoOpenAt = performance.now() - 6000;
   }
 
   function showCard() {
     var g = pendingPhoto;
     if (!photoOpen || !g) return;
+    /* 从礼盒里出来（树还没碎）走"碎成像素粒子再凝聚"这条路 */
+    var fromGift = !(shatter.level > 0.12) && window.__ANIMDUR !== 1;
     pimg.src = photos[g.photoIdx];
     pcapNo.textContent = 'No.' + String(g.photoIdx + 1).padStart(2, '0');
-    if (!photoMaskURL) {
-      photoMaskURL = buildPhotoMask();
-      pimg.style.webkitMaskImage = photoMaskURL;
-      pimg.style.maskImage = photoMaskURL;
+    function applyMask() {
+      var ratio = (pimg.naturalWidth && pimg.naturalHeight)
+        ? pimg.naturalWidth / pimg.naturalHeight : 1.5;
+      /*
+       * 盒子必须锁成照片自己的比例。以前盒子是固定的 560×82vh，
+       * 竖图被 object-fit:contain 在左右让出两条空白，而蒙版是按盒子 100% 100% 铺的，
+       * 于是左右那两条点阵带正好落在空白上 —— 照片两侧永远看不到粒子。
+       * 盒子改成等比之后，四边的点带才都压在照片像素上。
+       */
+      try {
+        var nW = pimg.naturalWidth || 4, nH = pimg.naturalHeight || 3;
+        var W = Math.min(window.innerWidth * 0.80, 560);
+        var H = W * nH / nW;
+        var LIM = window.innerHeight * 0.84 - 34;
+        if (H > LIM) { H = Math.max(140, LIM); W = H * nW / nH; }
+        W = Math.round(W); H = Math.round(H);
+        pcard.style.width = W + 'px';
+        pcard.style.maxHeight = 'none';
+        pimg.style.width = '100%';
+        pimg.style.height = H + 'px';
+        pimg.style.maxHeight = 'none';
+      } catch (e) {}
+      /* 边缘 7% 交给上面的像素粒子层，这里只给照片自己加一道四边渐隐 */
+      try {
+        var er = pimg.getBoundingClientRect();
+        if (er.width > 40 && er.height > 40) {
+          var ek = Math.round(er.width) + 'x' + Math.round(er.height);
+          if (!edgeMaskCache[ek]) edgeMaskCache[ek] = buildEdgeMask(er.width, er.height);
+          pimg.style.webkitMaskImage = edgeMaskCache[ek];
+          pimg.style.maskImage = edgeMaskCache[ek];
+          pimg.style.webkitMaskSize = pimg.style.maskSize = '100% 100%';
+          pimg.style.webkitMaskRepeat = pimg.style.maskRepeat = 'no-repeat';
+        }
+      } catch (e) {}
+      return;
+
+      /* 照片在屏幕上实际多宽，决定了点阵该多细 */
+      var dw = 0;
+      try { var rr0 = pimg.getBoundingClientRect(); dw = Math.max(rr0.width, rr0.height); } catch (e) { dw = 0; }
+      if (!(dw > 60)) dw = Math.min(window.innerWidth * 0.72, 620);
+      var step = maskStepFor(dw);
+      var rk = String(Math.round(ratio * 20) / 20) + '_' + String(Math.round(step * 10));
+      /* 边缘不是一张定死的剪影，而是几套点阵轮流上场：
+         每换一套，边带上的小点就重新排布一次，看上去边缘一直在被粒子重新砌起来 */
+      function maskOf(sd, hl) {
+        var kk = rk + '_' + sd + '_' + hl;
+        if (!photoMaskCache[kk]) photoMaskCache[kk] = buildPhotoMask(ratio, step, sd, hl);
+        return photoMaskCache[kk];
+      }
+      var normSeq = null;
+      if (photoMaskTimer) { clearInterval(photoMaskTimer); photoMaskTimer = 0; }
+      /* 第一张（最碎的一团点）同步生成，照片一出现就是一团点阵影子；
+         其余几张边播边生成，免得打开那一下卡住 */
+      var ready = [], idx = 0, normStart = -1;
+      ready.push(maskOf(7, 0.14));
+      pimg.style.webkitMaskImage = ready[0];
+      pimg.style.maskImage = ready[0];
       pimg.style.webkitMaskSize = pimg.style.maskSize = '100% 100%';
       pimg.style.webkitMaskRepeat = pimg.style.maskRepeat = 'no-repeat';
+      var plan = [[8, 0.32], [9, 0.55], [10, 0.80], [0, 1], [1, 1], [2, 1]];
+      (function grow(k) {
+        if (k >= plan.length) return;
+        ready.push(maskOf(plan[k][0], plan[k][1]));
+        if (k === plan.length - 1) { normStart = 3; normSeq = ready.slice(3); window.__pmSeq = { entry: ready.slice(0, 4), norm: normSeq }; }
+        setTimeout(function () { grow(k + 1); }, 26);
+      })(0);
+      photoMaskTimer = setInterval(function () {
+        if (idx + 1 < ready.length) idx++;
+        else {
+          if (normStart < 0) return;
+          idx = normStart + ((idx - normStart + 1) % 3);
+        }
+        pimg.style.webkitMaskImage = ready[idx];
+        pimg.style.maskImage = ready[idx];
+      }, 232);
+      if (!dotRaf) setTimeout(function () { try { dotsBuild(); } catch (e) {} }, 40);
     }
+    if (pimg.complete && pimg.naturalWidth) applyMask();
+    else pimg.addEventListener('load', applyMask, { once: true });
     pview.classList.add('on');
+    /* 照片不再靠点阵浮现：本体直接可见，跟着卡片一起淡入 */
+    pimg.style.opacity = '1';
+    dotOp = -1;
     photoOpenAt = performance.now();
     pview.style.transition = 'opacity .34s';
     pview.style.opacity = '0';
@@ -2940,23 +3946,92 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     pcard.style.transform = 'scale(1)';
     pcard.style.opacity = '0';
     void pcard.offsetWidth;
-    /* 先量出照片终态边框，粒子从圣诞球心飞向这圈边缘 */
-    var rect = pcard.getBoundingClientRect();
-    ptStart(rect, shatter.level > 0.12);
+    /* 先量出照片终态的实际画面区域 */
+    var rect = null;
+    try {
+      var ir = pimg.getBoundingClientRect();
+      if (ir && ir.width > 40) rect = ir;
+    } catch (e) { rect = null; }
+    if (!rect) rect = pcard.getBoundingClientRect();
+
+    if (fromGift) {
+      /* —— 礼盒碎成像素粒子，1.5 秒里凝聚成照片 —— */
+      pimg.style.opacity = '1';
+      /* 粒子必须等照片在页面上量出真实尺寸之后再起飞，否则点阵是零尺寸的 */
+      var flyBegin = function () {
+        if (!photoOpen) return;
+        var r2 = null;
+        try {
+          var ir2 = pimg.getBoundingClientRect();
+          if (ir2 && ir2.width > 40 && ir2.height > 40) r2 = ir2;
+        } catch (e) { r2 = null; }
+        if (!r2) r2 = pcard.getBoundingClientRect();
+        try { flyStart(r2, openSrcX, openSrcY, pimg, (pendingPhoto && pendingPhoto.hitR) || 24); } catch (e) {}
+        /* 照片本体这时只是一层极淡的底，粒子落位它才真正显影 */
+        if (cardAnim) { cardAnim.cancel(); cardAnim = null; }
+        /* 冻结调试时不跑 CSS 动画，直接由粒子层写 opacity */
+        if (window.__FLYFIX === undefined || window.__FLYFIX === null) {
+          cardAnim = pcard.animate(
+            [
+              { opacity: 0, offset: 0 },
+              { opacity: 0.10, offset: flyP2 },
+              { opacity: 0.30, offset: flyP2 + (1 - flyP2) * 0.30 },
+              { opacity: 0.62, offset: flyP2 + (1 - flyP2) * 0.56 },
+              { opacity: 0.88, offset: flyP2 + (1 - flyP2) * 0.80 },
+              { opacity: 1, offset: 1 }
+            ],
+            { duration: flyDur, easing: 'linear', fill: 'both' }
+          );
+        }
+      };
+      if (pimg.complete && pimg.naturalWidth) flyBegin();
+      else pimg.addEventListener('load', flyBegin, { once: true });
+      /* 兜底：万一图片没就绪或 rAF 被系统掐掉，照片也必须出来 */
+      setTimeout(function () {
+        if (!photoOpen) return;
+        if (!flyOn) {
+          pcard.style.opacity = '1';
+          pcard.style.filter = '';
+          pcard.style.transform = 'scale(1)';
+          if (cardAnim) { cardAnim.cancel(); cardAnim = null; }
+          try { enterDone(); } catch (e) {}
+        }
+      }, flyDur + 1600);
+      return;
+    }
+
+    /* 照片上不再有任何粒子层 */
 
     /* 粒子先到，照片随后在星尘里浮现 */
+    /* 粒子先炸成一片云、光团在正中绽开，照片随后从雾里一点点凝出来：
+       一开始只有一团模糊发亮的影子，边缘还在和星尘混在一起，最后才落定成清晰的照片 */
+    var AD = (window.__ANIMDUR || 1250);
+    /* 从被点中的那张小照片的位置，放大到屏幕正中 */
+    var cRect = pcard.getBoundingClientRect();
+    var ccx = cRect.left + cRect.width / 2, ccy = cRect.top + cRect.height / 2;
+    var flyX = Math.round(openSrcX - ccx), flyY = Math.round(openSrcY - ccy);
     cardAnim = pcard.animate(
       [
-        { transform: 'scale(.86)', opacity: 0, offset: 0 },
-        { transform: 'scale(.88)', opacity: 0, offset: 0.44 },
-        { transform: 'scale(1)', opacity: 1, offset: 1 }
+        { transform: 'translate(' + flyX + 'px,' + flyY + 'px) scale(.10)', opacity: 0, offset: 0 },
+        { transform: 'translate(' + Math.round(flyX * 0.58) + 'px,' + Math.round(flyY * 0.58) + 'px) scale(.38)', opacity: 1, offset: 0.34 },
+        { transform: 'translate(' + Math.round(flyX * 0.20) + 'px,' + Math.round(flyY * 0.20) + 'px) scale(.76)', opacity: 1, offset: 0.68 },
+        { transform: 'translate(0px,0px) scale(1)', opacity: 1, offset: 1 }
       ],
-      { duration: 1240, easing: 'ease-out', fill: 'both' }
+      { duration: Math.max(760, Math.round(AD * 0.82)), easing: 'cubic-bezier(.2,.72,.3,1)', fill: 'both' }
     );
+    /* 兜底：无论入场动画有没有跑完，照片本体都必须落在可见状态 */
+    setTimeout(function () {
+      if (!photoOpen || !pcard) return;
+      pcard.style.opacity = '1';
+      pcard.style.filter = '';
+      pcard.style.transform = 'scale(1)';
+      if (cardAnim) { cardAnim.cancel(); cardAnim = null; }
+    }, AD + 420);
     cardAnim.onfinish = function () {
       pcard.style.transition = 'none';
       pcard.style.transform = 'scale(1)';
       pcard.style.opacity = '1';
+      pcard.style.filter = '';
       cardAnim.cancel();
       cardAnim = null;
     };
@@ -2965,6 +4040,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   function closePhoto() {
     if (!photoOpen) return;
     photoOpen = false;
+    if (photoMaskTimer) { clearInterval(photoMaskTimer); photoMaskTimer = 0; }
+    photoMaskSeq = [];
     if (cardTimer) { clearTimeout(cardTimer); cardTimer = 0; }
     pendingPhoto = null;
     if (cardAnim) { cardAnim.cancel(); cardAnim = null; }
@@ -2973,6 +4050,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     pcard.style.opacity = '0';
     pview.style.transition = 'opacity .34s';
     pview.style.opacity = '0';
+    dotsStop();
+    try { flyStop(); } catch (e) {}
+    try { pimg.style.maskImage = ''; pimg.style.webkitMaskImage = ''; } catch (e) {}
     ptScatter();
     setTimeout(function () {
       pview.classList.remove('on');
@@ -3514,6 +4594,88 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   } else {
     requestAnimationFrame(frame);
   }
+
+  /* 仅调试用：?tfix=<秒> 冻结全局时间，保证逐帧截图里公转角度一致 */
+  (function () {
+    var qs3 = new URLSearchParams(location.search);
+    if (qs3.has('tfix')) window.__TFIX = parseFloat(qs3.get('tfix')) || 0;
+  })();
+
+  /* 仅调试用：?shatter=1 直接进入破碎态，方便看空中的拍立得照片 */
+  (function () {
+    var qs2 = new URLSearchParams(location.search);
+    if (!qs2.has('shatter')) return;
+    setTimeout(function () {
+      try {
+        toggleShatter(true);
+        var lv = parseFloat(qs2.get('shatter'));
+        if (lv > 0) { shatter.level = lv; shatter.target = lv; }
+        if (lv > 0) shatter.t0 = performance.now() - PC_FLY_DUR - 50;
+        if (qs2.has('dbg')) window.__pcDBG = {};
+        if (qs2.has('pc')) {
+          var pcm = parseFloat(qs2.get('pc')) || 0;
+          window.__PCFIX = pcm;
+          /* 树的破碎度：显式给了 shatter 就用它，否则按同一时刻推算 level = 1 - e^(-7t) */
+          shatter.level = (lv > 0) ? lv : (1 - Math.exp(-7 * pcm / 1000));
+          shatter.target = 1;
+        }
+      } catch (e) {}
+    }, 500);
+    if (qs2.get('src')) {
+      photos[0] = qs2.get('src');
+      var im0 = new Image();
+      im0.src = qs2.get('src');
+      photoImgs[0] = im0;
+      try { buildPhotoGifts(); } catch (e) {}
+    }
+  })();
+
+  /* 仅调试用：?pic=N&src=<图片地址> 直接把第 N 张照片摊开，方便离线验证边缘像素层 */
+  (function () {
+    var qs = new URLSearchParams(location.search);
+    if (!qs.has('pic') && !qs.has('src')) return;
+    if (qs.has('shatter')) return;
+    var pi = parseInt(qs.get('pic') || '0', 10);
+    if (!(pi >= 0)) pi = 0;
+    if (qs.get('src')) photos[pi] = qs.get('src');
+    if (qs.has('anim')) window.__ANIMDUR = 1;
+    if (qs.has('dotsraw')) window.__dotsRaw = 1;
+    if (qs.has('k')) window.__kFix = parseFloat(qs.get('k'));
+    if (qs.has('tt')) window.__ttFix = parseFloat(qs.get('tt'));
+    if (qs.has('animdur')) window.__ANIMDUR = parseInt(qs.get('animdur'), 10) || 1250;
+    if (qs.has('flydur')) window.__FLYDUR = parseInt(qs.get('flydur'), 10) || 1420;
+    if (qs.has('flyat')) window.__FLYFIX = parseFloat(qs.get('flyat'));
+    setTimeout(function () {
+      try {
+        pendingPhoto = { photoIdx: pi, sx: innerWidth * 0.62, sy: innerHeight * 0.52, hitR: 34, col: '#fff4dc', opened: true };
+        photoOpen = true;
+        openSrcX = pendingPhoto.sx; openSrcY = pendingPhoto.sy;
+        spinYawVel = 0;
+        showCard();
+      } catch (e) { document.title = 'DBGERR ' + e; }
+    }, 420);
+    if (qs.has('dotview')) {
+      setTimeout(function () {
+        try {
+          var wrap = document.createElement('div');
+          wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#05070e;display:flex;align-items:center;justify-content:center';
+          var im2 = document.createElement('img');
+          im2.src = dotCv.toDataURL('image/png');
+          im2.style.cssText = 'image-rendering:pixelated;height:96vh';
+          wrap.appendChild(im2); document.body.appendChild(wrap);
+        } catch (e) {}
+      }, 2000);
+    }
+    var _fc = 0, _ft0 = performance.now();
+    (function _fk() {
+      _fc++;
+      if (performance.now() - _ft0 < 1000) requestAnimationFrame(_fk);
+      else { window.__fp = Math.round(_fc * 1000 / (performance.now() - _ft0)); _fc = 0; _ft0 = performance.now(); requestAnimationFrame(_fk); }
+    })();
+    setInterval(function () {
+      document.title = 'D:' + dotN + ':' + (dotCv ? dotCv.width + 'x' + dotCv.height : 'none') + ':r' + (dotRaf ? 1 : 0) + ':f' + (window.__fp || '-');
+    }, 700);
+  })();
 })();
 </script>
 </body>
