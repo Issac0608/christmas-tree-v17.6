@@ -4745,6 +4745,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       var msg = '摄像头未能开启：请允许授权，或用鼠标 / 触屏操作';
       if (GEST.err === 'camera-timeout') msg = '浏览器没有响应摄像头授权，请改用 Edge / Chrome 打开线上地址';
       else if (GEST.err === 'no camera api') msg = '当前浏览器不支持摄像头，请用 Edge / Chrome 打开';
+      else if (GEST.stage === 'loading-model' || GEST.err === 'cdn') msg = '手势模型下载失败，请用 Edge / Chrome 打开线上地址再试';
       showToast(msg);
     });
   }
