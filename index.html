@@ -171,18 +171,20 @@ body{
 .pview.on{display:flex}
 .card{
   position:relative;width:min(560px,80vw);max-height:82vh;
-  background:none;padding:0;border:0;border-radius:6px;
+  background:linear-gradient(176deg,#fffdf8 0%,#f9f4e8 56%,#efe6d5 100%);
+  padding:0;border:0;border-radius:3px;
   transform-origin:center;opacity:1;
-  filter:drop-shadow(0 26px 64px rgba(0,0,0,.46));
+  filter:drop-shadow(0 24px 58px rgba(0,0,0,.52)) drop-shadow(0 2px 7px rgba(0,0,0,.30));
 }
 .card img{
   display:block;width:100%;max-height:82vh;object-fit:contain;
-  background:transparent;border-radius:6px;
+  background:#e8e0d0;border-radius:2px;
 }
-.card .cap{display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:14px 6px 2px;font-size:11px;letter-spacing:.18em;
-  color:rgba(255,236,205,.6);font-weight:500;text-shadow:0 2px 14px rgba(0,0,0,.8)}
-.card .cap span:last-child{color:rgba(255,236,205,.44);font-size:10px}
+.card .cap{position:absolute;left:0;right:0;bottom:0;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  font-size:10.5px;line-height:1;letter-spacing:.16em;
+  color:#7c6d5c;font-weight:500;text-shadow:none;pointer-events:none}
+.card .cap span:last-child{color:#a2937d;font-size:9.5px}
 .pburst{position:absolute;inset:0;width:100%;height:100%;z-index:31;pointer-events:none}
 .pclose{position:absolute;top:26px;right:26px;padding:8px 14px;border:1px solid rgba(255,255,255,.22);
   background:rgba(6,10,20,.4);color:rgba(244,247,255,.8);cursor:pointer;
@@ -2412,6 +2414,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     for (i = 0; i < photoGifts.length; i++) {
       g = photoGifts[i];
       if (!photos[g.photoIdx]) continue;
+      /* 正在被放大到屏幕上的那张，画布这边先让位，免得重影 */
+      if (g.hideUntil && performance.now() < g.hideUntil) continue;
       var tex = cardTexture(g.photoIdx);
       if (!tex) continue;
       /* 照片挂在球外一圈，自己公转 */
@@ -2431,7 +2435,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       var hPro = w * (tex.height / tex.width);
       list.push({ g: g, x: cxs, y: cys, w: w, h: hPro, rz: pcT.rz,
                   tex: tex, fold: fold, dim: dim });
-      g.cardSx = cxs; g.cardSy = cys;
+      g.cardSx = cxs; g.cardSy = cys; g.cardW = w;
       g.hitR = Math.max(22, w * 0.52);
     }
     list.sort(function (a, b) { return a.rz - b.rz; });
@@ -2463,6 +2467,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
     /* 拍立得：每张按自己的角度轻轻歪着，像随手夹在灯串上的相片 */
     var tilt = 0.058 * Math.sin((g.ringA0 || 0) * 1.7 + 0.6);
+    g.tilt = tilt;
     ctx.rotate(tilt);
 
     /* 只用投影把它从夜空里托起来，四周不再撒任何光点 */
@@ -3563,9 +3568,11 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     spinYawVel = 0;
 
     var shattered = shatter.level > 0.12;
+    g.opened = true;
+    g.openAnim = 0;
+    g.hideUntil = performance.now() + 1800;
+    if (shattered && g.cardSx != null) { openSrcX = g.cardSx; openSrcY = g.cardSy; }
     if (!shattered) {
-      g.opened = true;
-      g.openAnim = 0;
       spawnShards(g.sx, g.sy - g.hitR * 0.25, shadeRGB(g.col, 0.92), 18);
       spawnShards(g.sx, g.sy - g.hitR * 0.45, '#ffe3ae', 16);
       spawnShards(g.sx, g.sy - g.hitR * 0.20, '#fff6e2', 8);
@@ -3864,16 +3871,35 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
        */
       try {
         var nW = pimg.naturalWidth || 4, nH = pimg.naturalHeight || 3;
-        var W = Math.min(window.innerWidth * 0.80, 560);
-        var H = W * nH / nW;
-        var LIM = window.innerHeight * 0.84 - 34;
-        if (H > LIM) { H = Math.max(140, LIM); W = H * nW / nH; }
+        var ratio = nH / nW;
+        /* 拍立得纸边：四周 5.8%，底边 2.6 倍（和浮空小照片同一套比例） */
+        var PF = 0.058, PFB = PF * 2.6;
+        var maxW = Math.min(window.innerWidth * 0.80, 560);
+        var maxH = window.innerHeight * 0.84;
+        var W = Math.min(maxW / (1 + PF * 2), 500);
+        var H = W * ratio;
+        if (H + W * (PF + PFB) > maxH) {
+          W = maxH / (ratio + PF + PFB);
+          H = W * ratio;
+          if (W * (1 + PF * 2) > maxW) { W = maxW / (1 + PF * 2); H = W * ratio; }
+        }
         W = Math.round(W); H = Math.round(H);
-        pcard.style.width = W + 'px';
+        var padX = Math.max(5, Math.round(W * PF));
+        var padB = Math.round(padX * 2.6);
+        pcard.style.width = (W + padX * 2) + 'px';
         pcard.style.maxHeight = 'none';
+        pcard.style.padding = padX + 'px ' + padX + 'px ' + padB + 'px';
+        pcard.style.borderRadius = Math.max(2, Math.round(Math.min(W, H) * 0.018)) + 'px';
         pimg.style.width = '100%';
         pimg.style.height = H + 'px';
         pimg.style.maxHeight = 'none';
+        pimg.style.borderRadius = Math.max(1, Math.round(W * 0.007)) + 'px';
+        var cpEl = pcapNo && pcapNo.parentNode;
+        if (cpEl) {
+          cpEl.style.left = padX + 'px';
+          cpEl.style.right = padX + 'px';
+          cpEl.style.bottom = Math.round(padB * 0.30) + 'px';
+        }
       } catch (e) {}
       /* 边缘 7% 交给上面的像素粒子层，这里只给照片自己加一道四边渐隐 */
       try {
@@ -4005,22 +4031,31 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     /* 粒子先到，照片随后在星尘里浮现 */
     /* 粒子先炸成一片云、光团在正中绽开，照片随后从雾里一点点凝出来：
        一开始只有一团模糊发亮的影子，边缘还在和星尘混在一起，最后才落定成清晰的照片 */
-    var AD = (window.__ANIMDUR || 1250);
-    /* 从被点中的那张小照片的位置，放大到屏幕正中 */
+    var AD = Math.max(1000, Math.min(1500, window.__ANIMDUR || 1250));
+    /* 从被点中的那张小拍立得的位置与大小，一路长到屏幕前 */
     var cRect = pcard.getBoundingClientRect();
     var ccx = cRect.left + cRect.width / 2, ccy = cRect.top + cRect.height / 2;
     var flyX = Math.round(openSrcX - ccx), flyY = Math.round(openSrcY - ccy);
+    var smallW = (pendingPhoto && pendingPhoto.cardW) || 90;
+    var s0 = clamp(smallW / Math.max(60, cRect.width), 0.10, 0.42);
+    var s1 = s0 + (1 - s0) * 0.30;
+    var s2 = s0 + (1 - s0) * 0.62;
+    var rot = ((pendingPhoto && pendingPhoto.tilt) || 0) * 2.2;
     cardAnim = pcard.animate(
       [
-        { transform: 'translate(' + flyX + 'px,' + flyY + 'px) scale(.10)', opacity: 0, offset: 0 },
-        { transform: 'translate(' + Math.round(flyX * 0.58) + 'px,' + Math.round(flyY * 0.58) + 'px) scale(.38)', opacity: 1, offset: 0.34 },
-        { transform: 'translate(' + Math.round(flyX * 0.20) + 'px,' + Math.round(flyY * 0.20) + 'px) scale(.76)', opacity: 1, offset: 0.68 },
-        { transform: 'translate(0px,0px) scale(1)', opacity: 1, offset: 1 }
+        { transform: 'translate(' + flyX + 'px,' + flyY + 'px) scale(' + s0.toFixed(4) + ') rotate(' + rot.toFixed(3) + 'rad)', opacity: 1, offset: 0 },
+        { transform: 'translate(' + Math.round(flyX * 0.66) + 'px,' + Math.round(flyY * 0.66) + 'px) scale(' + s1.toFixed(4) + ') rotate(' + (rot * 0.55).toFixed(3) + 'rad)', opacity: 1, offset: 0.30 },
+        { transform: 'translate(' + Math.round(flyX * 0.24) + 'px,' + Math.round(flyY * 0.24) + 'px) scale(' + s2.toFixed(4) + ') rotate(' + (rot * 0.16).toFixed(3) + 'rad)', opacity: 1, offset: 0.62 },
+        { transform: 'translate(0px,0px) scale(1) rotate(0rad)', opacity: 1, offset: 1 }
       ],
-      { duration: Math.max(760, Math.round(AD * 0.82)), easing: 'cubic-bezier(.2,.72,.3,1)', fill: 'both' }
+      { duration: Math.round(AD), easing: 'cubic-bezier(.31,.29,.32,1)', fill: 'both' }
     );
+    /* 调试：?zoomfix=<ms> 把放大动画钉在某一帧 */
+    if (window.__ZOOMFIX !== undefined && window.__ZOOMFIX !== null && cardAnim) {
+      try { cardAnim.pause(); cardAnim.currentTime = window.__ZOOMFIX; } catch (e) {}
+    }
     /* 兜底：无论入场动画有没有跑完，照片本体都必须落在可见状态 */
-    setTimeout(function () {
+    if (!window.__ZOOMFIX) setTimeout(function () {
       if (!photoOpen || !pcard) return;
       pcard.style.opacity = '1';
       pcard.style.filter = '';
@@ -4028,6 +4063,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       if (cardAnim) { cardAnim.cancel(); cardAnim = null; }
     }, AD + 420);
     cardAnim.onfinish = function () {
+      if (window.__ZOOMFIX) return;
       pcard.style.transition = 'none';
       pcard.style.transform = 'scale(1)';
       pcard.style.opacity = '1';
@@ -4062,6 +4098,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       var shattered = shatter.level > 0.12;
       for (var i = 0; i < photoGifts.length; i++) {
         photoGifts[i].opened = shattered;
+        photoGifts[i].hideUntil = 0;
         if (!shattered) photoGifts[i].openAnim = 0;
       }
     }, 780);
@@ -4629,6 +4666,20 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       try { buildPhotoGifts(); } catch (e) {}
     }
   })();
+
+  /* 仅调试用：?zoomfix=<ms> 钉住放大动画的某一帧；?autoopen=N 自动点开第 N 张浮空照片 */
+  try {
+    var _zf = /[?&]zoomfix=([0-9]+)/.exec(location.search);
+    if (_zf) window.__ZOOMFIX = parseFloat(_zf[1]);
+    var _ao = /[?&]autoopen=([0-9]+)/.exec(location.search);
+    if (_ao) setTimeout(function () {
+      var k = 0, want = parseInt(_ao[1], 10);
+      for (var i = 0; i < photoGifts.length; i++) {
+        if (!photos[photoGifts[i].photoIdx]) continue;
+        if (k++ >= want) { openPhoto(photoGifts[i]); return; }
+      }
+    }, 1300);
+  } catch (e) {}
 
   /* 仅调试用：?pic=N&src=<图片地址> 直接把第 N 张照片摊开，方便离线验证边缘像素层 */
   (function () {
