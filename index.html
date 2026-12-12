@@ -4422,6 +4422,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     hands: null, stream: null, loopTimer: 0,
     px: 0, py: 0, tx: 0, ty: 0, seen: false,
     cursorOn: false, pinch: false, pinchAt: 0,
+    palmT: 0, palmTm: 0, palmVel: 0,
     palmX: null, openT: 0, fistT: 0, lockUntil: 0,
     frames: 0, resCalls: 0, handHits: 0, err: '', pinchV: 1, extV: 0, stage: 'idle',
     busy: false, frameMs: 0, frameMsAvg: 0
@@ -4595,12 +4596,25 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     /* 手掌左右滑动 → 旋转圣诞树 */
     var palmMx = 1 - (lm[0].x + lm[9].x) / 2;
     var palmSpeed = GEST.palmX === null ? 99 : Math.abs(palmMx - GEST.palmX);
+    var PALM_GAIN = 7.5;      /* 滑动幅度：0.4 个画面宽度的挥手 ≈ 大半圈 */
+    var PALM_FLING = 0.65;    /* 松手后保留多少角速度当惯性 */
     if (GEST.palmX !== null && !pinching && !fist) {
       var dxp = palmMx - GEST.palmX;
-      if (Math.abs(dxp) > 0.010) {
-        targetYaw += dxp * 5.4;
-        spinYawVel = 0;
+      if (Math.abs(dxp) > 0.006) {
+        var dy = dxp * PALM_GAIN;
+        targetYaw += dy;
+        var dtn = Math.max(0.033, (now - (GEST.palmTm || now)) / 1000);
+        GEST.palmVel = GEST.palmVel ? (GEST.palmVel * 0.7 + (dy / dtn) * 0.3) : (dy / dtn);
+        GEST.palmTm = now;
+        GEST.palmT = now;
+        spinYawVel = 0;   /* 手还在动的时候不要让惯性叠加成双倍 */
+      } else if (GEST.palmVel && now - GEST.palmT > 150 && now - GEST.palmT < 700) {
+        /* 手停下来：把刚才的速度留在树上，让它带着惯性继续转，再慢慢停 */
+        spinYawVel = clamp(GEST.palmVel * PALM_FLING, -7.5, 7.5);
+        GEST.palmVel = 0;
       }
+    } else {
+      GEST.palmVel = 0;
     }
     GEST.palmX = palmMx;
 
