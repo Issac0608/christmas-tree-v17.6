@@ -3769,7 +3769,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (P > 1) P = 1;
     if (window.__FLYFIX !== undefined && window.__FLYFIX !== null) {
       var cr = el < flyRevT0 ? 0 : Math.min(1, (el - flyRevT0) / (flyRevMs || 1));
-      var ca = cr * cr * (3 - 2 * cr);
+      var ca = 1 - (1 - cr) * (1 - cr);
       if (window.__flyOp !== ca) { window.__flyOp = ca; pcard.style.opacity = String(ca); }
     }
     var VW = window.innerWidth, VH = window.innerHeight;
@@ -3813,7 +3813,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       if (el > RV0) {
         var fq = (el - RV0 - p.rn * RVS * 0.30) / (RVS * 0.70);
         if (fq >= 1) continue;
-        if (fq > 0) { fq = fq * fq * (3 - 2 * fq); a *= 1 - fq; }
+        if (fq > 0) { var fqe = 1 - (1 - fq) * (1 - fq); a *= 1 - fqe; }
       }
       if (a <= 0.02) continue;
       /* 刚起飞时只有一小点，飞到位也还小；随后整批一起长大，直到铺满照片 */
@@ -4013,10 +4013,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           cardAnim = pcard.animate(
             [
               { opacity: 0, offset: 0 },
-              { opacity: 0.10, offset: flyP2 },
-              { opacity: 0.30, offset: flyP2 + (1 - flyP2) * 0.30 },
-              { opacity: 0.62, offset: flyP2 + (1 - flyP2) * 0.56 },
-              { opacity: 0.88, offset: flyP2 + (1 - flyP2) * 0.80 },
+              { opacity: 0.05, offset: flyP2 },
+              { opacity: 0.30, offset: flyP2 + (1 - flyP2) * 0.16 },
+              { opacity: 0.62, offset: flyP2 + (1 - flyP2) * 0.38 },
+              { opacity: 0.90, offset: flyP2 + (1 - flyP2) * 0.68 },
               { opacity: 1, offset: 1 }
             ],
             { duration: flyDur, easing: 'linear', fill: 'both' }
