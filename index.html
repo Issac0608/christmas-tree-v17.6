@@ -3618,11 +3618,11 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     flyOn = true;
     /* 可调项：控制台改 window.PHOTO_FX.xxx，重新点开照片生效 */
     var FX = window.PHOTO_FX || (window.PHOTO_FX = {});
-    var FLY_MS = window.__FLYDUR || (FX.flyMs || 1350);       /* 每一颗在路上的时长 */
-    var ARR = (FX.arriveMs != null ? FX.arriveMs : 1900);     /* 落位先后：中心 → 最外圈 */
-    var GROW_MS = FX.growMs || 800;                           /* 一颗从碎屑长到满格用的时间 */
-    var REV_MS = FX.revMs || 600;                             /* 照片化出来的过渡（和长大尾部重叠） */
-    var OVL = (FX.revOverlap != null ? FX.revOverlap : 320);  /* 显影提前量：越长越柔和 */
+    var FLY_MS = window.__FLYDUR || (FX.flyMs || 1215);       /* 每一颗在路上的时长（整段 -10%） */
+    var ARR = (FX.arriveMs != null ? FX.arriveMs : 1710);     /* 落位先后：中心 → 最外圈（整段 -10%） */
+    var GROW_MS = FX.growMs || 720;                           /* 一颗从碎屑长到满格用的时间（-10%） */
+    var REV_MS = FX.revMs || 720;                             /* 照片化出来的过渡（+20%，更柔） */
+    var OVL = (FX.revOverlap != null ? FX.revOverlap : 384);  /* 显影提前量：越长越柔和（同比例） */
     var FILLL = (FX.fillLow != null ? FX.fillLow : 0.48);      /* 满格半径下限 = 点距 × 这个值 */
     var FILLH = (FX.fillHigh != null ? FX.fillHigh : 0.58);    /* 满格半径上限 = 点距 × 这个值 */
     var HOLD = (FX.holdMs != null ? FX.holdMs : 0);           /* 落位后停顿多久才开始长大 */
@@ -3994,7 +3994,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
     if (fromGift) {
       openedFromFloat = false;
-      /* —— 礼盒碎成像素粒子，1.5 秒里凝聚成照片 —— */
+      /* —— 礼盒碎成像素粒子，凝聚成照片：组装段 ≈1.35 秒，之后更长的显影过渡 —— */
       pimg.style.opacity = '1';
       /* 粒子必须等照片在页面上量出真实尺寸之后再起飞，否则点阵是零尺寸的 */
       var flyBegin = function () {
