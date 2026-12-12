@@ -4420,14 +4420,16 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     hands: null, stream: null, loopTimer: 0,
     px: 0, py: 0, tx: 0, ty: 0, seen: false,
     cursorOn: false, pinch: false,
-    palmX: null, openT: 0, fistT: 0, lockUntil: 0
+    palmX: null, openT: 0, fistT: 0, lockUntil: 0,
+    frames: 0, resCalls: 0, handHits: 0, err: '', pinchV: 1, extV: 0, stage: 'idle'
   };
 
   var HANDS_VER = '0.4.1675469240';
   /* 国内网络下 cdn.jsdelivr.net 常被重置，按可达性依次回退 */
   var HANDS_BASES = [
-    'https://fastly.jsdelivr.net/npm/@mediapipe/hands@' + HANDS_VER + '/',
     'https://unpkg.com/@mediapipe/hands@' + HANDS_VER + '/',
+    'https://fastly.jsdelivr.net/npm/@mediapipe/hands@' + HANDS_VER + '/',
+    'https://gcore.jsdelivr.net/npm/@mediapipe/hands@' + HANDS_VER + '/',
     'https://cdn.jsdelivr.net/npm/@mediapipe/hands@' + HANDS_VER + '/'
   ];
   var HANDS_BASE = HANDS_BASES[0];
@@ -4467,6 +4469,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   function onHandResults(res) {
     var lm = res.multiHandLandmarks && res.multiHandLandmarks[0];
     var now = performance.now();
+    GEST.resCalls++;
+    if (lm) GEST.handHits++;
     if (!lm) {
       GEST.cursorOn = false;
       GEST.pinch = false;
@@ -4479,6 +4483,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var scale = Math.max(0.001, hdist(lm[0], lm[9]));
     var pinchR = hdist(lm[4], lm[8]) / scale;
     var ext = extCount(lm);
+    GEST.pinchV = pinchR; GEST.extV = ext;
     var fist = ext <= 1;
     var open = ext >= 4 && pinchR > 0.55;
     var pinching = pinchR < 0.42;
@@ -4555,8 +4560,16 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (video && video.readyState >= 2 && GEST.hands) {
       try {
         var pr = GEST.hands.send({ image: video });
-        if (pr && pr.catch) pr.catch(function () {});
-      } catch (e) { /* 单帧失败忽略 */ }
+        GEST.frames++;
+        GEST.stage = 'sending';
+        if (pr && pr.catch) pr.catch(function (e) {
+          GEST.err = String((e && e.message) || e).slice(0, 90);
+          if (!GEST.errShown) { GEST.errShown = 1; showToast('手势模型出错：' + GEST.err); }
+        });
+      } catch (e) {
+        GEST.err = String((e && e.message) || e).slice(0, 90);
+        if (!GEST.errShown) { GEST.errShown = 1; showToast('手势模型出错：' + GEST.err); }
+      }
     }
     GEST.loopTimer = setTimeout(gestureSendLoop, 48);
   }
@@ -4604,20 +4617,33 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     setGestLabel('正在启动…');
     var video = document.getElementById('camPrev');
 
-    var getCam = (navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+    GEST.stage = 'asking-camera';
+    var camTimer = 0;
+    var getCam0 = (navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
       ? navigator.mediaDevices.getUserMedia({
           video: { width: 480, height: 360, facingMode: 'user' }, audio: false
         })
       : Promise.reject(new Error('no camera api'));
+    /* 浏览器里授权弹窗如果根本弹不出来（内置浏览器常见），别无限等 */
+    var getCam = Promise.race([getCam0, new Promise(function (_, rej) {
+      camTimer = setTimeout(function () { rej(new Error('camera-timeout')); }, 12000);
+    })]);
 
     getCam.then(function (stream) {
+      if (camTimer) { clearTimeout(camTimer); camTimer = 0; }
       GEST.stream = stream;
       video.srcObject = stream;
       video.muted = true;
       return video.play();
     }).then(function () {
-      setGestLabel('加载手势模型…');
-      return loadHandsLib();
+      GEST.stage = 'loading-model';
+      var t0 = performance.now();
+      var tk = setInterval(function () {
+        setGestLabel('加载手势模型 ' + Math.round((performance.now() - t0) / 1000) + 's');
+      }, 1000);
+      setGestLabel('加载手势模型 0s');
+      return loadHandsLib().then(function (v) { clearInterval(tk); return v; },
+                                function (e) { clearInterval(tk); throw e; });
     }).then(function () {
       if (!window.Hands) throw new Error('no Hands');
       GEST.hands = new window.Hands({
@@ -4633,15 +4659,21 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       GEST.on = true;
       GEST.loading = false;
       GEST.ready = true;
+      GEST.stage = 'running';
       video.classList.add('on');
       var btn = document.getElementById('gestBtn');
       if (btn) btn.classList.add('on');
       setGestLabel('手势已开启');
       showToast('手势：捏取照片 · 手掌滑动旋转 · 张掌破碎 · 握拳复原');
       gestureSendLoop();
-    }).catch(function () {
+    }).catch(function (e) {
+      GEST.err = String((e && e.message) || e).slice(0, 90);
+      GEST.stage = 'failed';
       stopGestures();
-      showToast('摄像头未能开启：请允许授权，或用鼠标 / 触屏操作');
+      var msg = '摄像头未能开启：请允许授权，或用鼠标 / 触屏操作';
+      if (GEST.err === 'camera-timeout') msg = '浏览器没有响应摄像头授权，请改用 Edge / Chrome 打开线上地址';
+      else if (GEST.err === 'no camera api') msg = '当前浏览器不支持摄像头，请用 Edge / Chrome 打开';
+      showToast(msg);
     });
   }
 
@@ -4673,6 +4705,24 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   document.addEventListener('visibilitychange', function () {
     if (document.hidden && GEST.on) stopGestures();
   });
+
+  /* 调试：?gd=1 在左上角显示手势状态；?gest=1 自动开启手势 */
+  (function () {
+    var qs = new URLSearchParams(location.search);
+    if (qs.has('gd')) {
+      var d = document.createElement('div');
+      d.style.cssText = 'position:fixed;left:6px;top:6px;z-index:120;background:rgba(0,0,0,.75);color:#8fe6ff;font:11px/1.45 monospace;padding:6px 8px;border-radius:6px;white-space:pre;pointer-events:none';
+      document.body.appendChild(d);
+      setInterval(function () {
+        d.textContent =
+          'stage=' + GEST.stage + '  on=' + (GEST.on ? 1 : 0) + '\n' +
+          'res=' + GEST.resCalls + '  hits=' + GEST.handHits + '  frames=' + GEST.frames + '\n' +
+          'ext=' + GEST.extV + '  pinch=' + (GEST.pinchV || 0).toFixed(2) + '\n' +
+          'err=' + (GEST.err || '-');
+      }, 300);
+    }
+    if (qs.has('gest')) setTimeout(function () { if (!GEST.on) enableGestures(); }, 700);
+  })();
 
   /* ================= 倒计时 ================= */
   function tickCountdown() {
