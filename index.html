@@ -4439,9 +4439,59 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     'hands_solution_simd_wasm_bin.wasm', 'hand_landmark_lite.tflite'
   ];
 
+  /* 每个模型文件的大致字节数，用来算下载百分比 */
+  var MP_SIZES = {
+    'hands.js': 45581,
+    'hands_solution_packed_assets_loader.js': 8327,
+    'hands_solution_simd_wasm_bin.js': 276479,
+    'hands.binarypb': 550,
+    'hands_solution_packed_assets.data': 4326731,
+    'hands_solution_simd_wasm_bin.wasm': 6026259,
+    'hand_landmark_lite.tflite': 2071408
+  };
+
   function handBases() {
     var web = location.protocol === 'http:' || location.protocol === 'https:';
-    return (web ? ['./mp/'] : []).concat(CDN_BASES);
+    var local = web ? ['./mp/'] : [];
+    return ['https://unpkg.com/@mediapipe/hands@' + HANDS_VER + '/'].concat(local, CDN_BASES.slice(1));
+  }
+
+  /* 自己先把文件拉下来（带重试、带进度），MediaPipe 随后从缓存读，避免它半路 Failed to fetch */
+  function fetchOne(url, onBytes) {
+    return new Promise(function (resolve, reject) {
+      var tries = 0;
+      function go() {
+        tries++;
+        fetch(url, { cache: 'force-cache' }).then(function (r) {
+          if (!r.ok) throw new Error('http ' + r.status);
+          if (!r.body || !r.body.getReader) {
+            return r.arrayBuffer().then(function (b) { onBytes(b.byteLength); return b.byteLength; });
+          }
+          var rd = r.body.getReader(), n = 0;
+          (function pump() {
+            rd.read().then(function (o) {
+              if (o.done) { resolve(n); return; }
+              n += o.value.length; onBytes(o.value.length); pump();
+            }).catch(function (e) { if (tries < 3) go(); else reject(e); });
+          })();
+        }).catch(function (e) {
+          if (tries < 3) setTimeout(go, 400 * tries); else reject(e);
+        });
+      }
+      go();
+    });
+  }
+
+  function prefetchAssets(base, onPct) {
+    var keys = Object.keys(MP_SIZES);
+    var total = 0, got = 0;
+    for (var i = 0; i < keys.length; i++) total += MP_SIZES[keys[i]];
+    return Promise.all(keys.map(function (k) {
+      return fetchOne(base + k, function (n) {
+        got += n;
+        if (onPct) onPct(Math.min(0.99, got / total));
+      });
+    })).then(function () { if (onPct) onPct(1); return true; });
   }
 
   /* 先探一遍：这个源上模型文件是否齐全，缺一个就换下一个，避免跑到一半报 Failed to fetch */
@@ -4625,8 +4675,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       if (i >= bases.length) return Promise.reject(new Error('cdn'));
       var b = bases[i]; i++;
       GEST.src = b;
-      return assetsOk(b).then(function (ok) {
-        if (!ok) throw new Error('assets');
+      return prefetchAssets(b, function (pc) {
+        setGestLabel('加载模型 ' + Math.round(pc * 100) + '%');
+      }).then(function () {
         return loadScriptOnce(b + 'hands.js', 'mpHands' + i);
       }).then(function () {
         if (!window.Hands) throw new Error('no Hands');
@@ -4663,13 +4714,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       return video.play();
     }).then(function () {
       GEST.stage = 'loading-model';
-      var t0 = performance.now();
-      var tk = setInterval(function () {
-        setGestLabel('加载手势模型 ' + Math.round((performance.now() - t0) / 1000) + 's');
-      }, 1000);
-      setGestLabel('加载手势模型 0s');
-      return loadHandsLib().then(function (v) { clearInterval(tk); return v; },
-                                function (e) { clearInterval(tk); throw e; });
+      setGestLabel('加载模型 0%');
+      return loadHandsLib();
     }).then(function () {
       if (!window.Hands) throw new Error('no Hands');
       GEST.hands = new window.Hands({
