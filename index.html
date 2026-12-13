@@ -4615,10 +4615,11 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           spinYawVel = 0;
           openPhoto(hit);
         }
-      } else if (now > photoOpenAt + 900) {
-        /* 刚打开那一下不算（否则开的那一捏立刻又关掉） */
+      } else if (now > photoOpenAt + (openedFromFloat ? 2400 : 4500) && GEST.pinchAt > photoOpenAt + 400) {
+        /* 防误触：照片还在放大（1.8 秒）或还在粒子组装（约 4 秒）时不认这一捏，
+           而且这一捏必须是在照片打开之后重新起手的，才算是真的要收 */
         try { closePhoto(); } catch (e) {}
-        GEST.lockUntil = now + 500;
+        GEST.lockUntil = now + 600;
         showToast('捏合 · 收起照片');
       }
     }
