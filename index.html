@@ -109,16 +109,18 @@ body{
 .gest-btn.on{color:#ffe9c6;border-color:rgba(255,196,107,.5);background:rgba(255,196,107,.10)}
 .gest-btn.on .dot{background:#7ce0b0;box-shadow:0 0 9px rgba(124,224,176,.9)}
 .cam-prev{position:fixed;right:clamp(20px,3.4vw,44px);bottom:calc(clamp(20px,3.6vh,44px) + 102px);z-index:12;
-  width:120px;height:90px;object-fit:cover;transform:scaleX(-1);display:none;border-radius:2px;
-  border:1px solid rgba(255,196,107,.32);background:#050a14;opacity:.85}
+  width:120px;height:90px;object-fit:cover;transform:translateY(0) scaleX(-1);display:none;border-radius:2px;
+  border:1px solid rgba(255,196,107,.32);background:#050a14;opacity:.85;
+  transition:transform .4s cubic-bezier(.2,.7,.3,1),opacity .34s ease}
 .cam-prev.on{display:block}
-.cam-toggle{position:fixed;right:calc(clamp(20px,3.4vw,44px) + 128px);
-  bottom:calc(clamp(20px,3.6vh,44px) + 130px);z-index:12;display:none;
-  padding:5px 10px;border-radius:2px;border:1px solid rgba(255,196,107,.3);
-  background:rgba(8,14,26,.62);backdrop-filter:blur(6px);
-  color:rgba(255,232,192,.86);font-family:"Noto Serif SC",serif;font-size:11px;
-  letter-spacing:.12em;cursor:pointer;transition:opacity .25s,border-color .25s}
-.cam-toggle:hover{border-color:rgba(255,196,107,.55);color:#ffe9c6}
+.cam-prev.hide{transform:translateY(118px) scaleX(-1);opacity:0;pointer-events:none}
+.cam-toggle{position:fixed;right:calc(clamp(20px,3.4vw,44px) + 45px);
+  bottom:calc(clamp(20px,3.6vh,44px) + 198px);z-index:12;display:none;
+  width:30px;height:22px;line-height:1;padding:0;border-radius:2px;
+  border:1px solid rgba(255,196,107,.34);background:rgba(8,14,26,.62);backdrop-filter:blur(6px);
+  color:rgba(255,232,192,.9);font-family:"Noto Serif SC",serif;font-size:11px;
+  cursor:pointer;transition:border-color .25s,color .25s,background .25s}
+.cam-toggle:hover{border-color:rgba(255,196,107,.6);color:#ffe9c6;background:rgba(20,26,40,.72)}
 .cam-toggle.on{display:block}
 .toast{position:fixed;left:50%;bottom:22%;z-index:16;transform:translate(-50%,10px);
   padding:7px 16px;border:1px solid rgba(255,196,107,.3);background:rgba(8,14,26,.62);
@@ -279,7 +281,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   .album-btn{right:16px;bottom:16px;padding:10px 15px}
   .gest-btn{right:16px;bottom:66px;padding:8px 12px;font-size:11px}
   .cam-prev{right:16px;bottom:108px;width:96px;height:72px}
-  .cam-toggle{right:calc(16px + 104px);bottom:calc(108px + 28px);font-size:10px;padding:4px 8px}
+  .cam-toggle{right:calc(16px + 33px);bottom:calc(108px + 78px);width:30px;height:20px}
   .legend{left:18px;right:18px;bottom:120px;font-size:10.5px;letter-spacing:.1em}
   .toast{bottom:18%;font-size:12px;letter-spacing:.18em;padding:6px 13px}
   .slots{grid-template-columns:repeat(3,1fr)}
@@ -331,7 +333,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   <span class="dot" aria-hidden="true"></span><span id="gestLabel">手势控制</span>
 </button>
 <video class="cam-prev" id="camPrev" playsinline muted aria-hidden="true"></video>
-<button class="cam-toggle" id="camToggle" type="button" aria-label="显示或隐藏摄像头画面">隐藏画面</button>
+<button class="cam-toggle" id="camToggle" type="button" aria-label="收起或展开摄像头画面">▼</button>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <aside class="panel deco-panel" id="decoPanel" aria-label="圣诞布置">
@@ -4448,15 +4450,11 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var video = document.getElementById('camPrev');
     var btn = document.getElementById('camToggle');
     if (video) {
-      if (on) {
-        video.classList.add('on');
-        video.style.cssText = '';
-      } else {
-        video.classList.remove('on');
-        video.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;display:block;z-index:-1';
-      }
+      video.classList.add('on');
+      if (on) video.classList.remove('hide');
+      else video.classList.add('hide');
     }
-    if (btn) btn.textContent = on ? '隐藏画面' : '显示画面';
+    if (btn) btn.textContent = on ? '▼' : '▲';
   }
   var HANDS_VER = '0.4.1675469240';
   /* 同源的 ./mp/ 优先（仓库自带模型，最快）；没有再走公网 CDN，按可达性回退 */
@@ -4726,7 +4724,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       GEST.stream = null;
     }
     var video = document.getElementById('camPrev');
-    if (video) { video.classList.remove('on'); video.srcObject = null; video.style.cssText = ''; }
+    if (video) { video.classList.remove('on', 'hide'); video.srcObject = null; video.style.cssText = ''; }
     var ctb = document.getElementById('camToggle');
     if (ctb) ctb.classList.remove('on');
     var btn = document.getElementById('gestBtn');
