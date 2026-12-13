@@ -4428,6 +4428,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     busy: false, frameMs: 0, frameMsAvg: 0
   };
 
+  var SHOW_CAM = new URLSearchParams(location.search).has('cam');
   var HANDS_VER = '0.4.1675469240';
   /* 同源的 ./mp/ 优先（仓库自带模型，最快）；没有再走公网 CDN，按可达性回退 */
   var CDN_BASES = [
@@ -4695,7 +4696,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       GEST.stream = null;
     }
     var video = document.getElementById('camPrev');
-    if (video) { video.classList.remove('on'); video.srcObject = null; }
+    if (video) { video.classList.remove('on'); video.srcObject = null; video.style.cssText = ''; }
     var btn = document.getElementById('gestBtn');
     if (btn) btn.classList.remove('on');
     setGestLabel('手势控制');
@@ -4769,7 +4770,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       GEST.stage = 'running';
       lowResMode = true;
       try { resize(); } catch (e) {}
-      video.classList.add('on');
+      if (SHOW_CAM) {
+        video.classList.add('on');
+      } else {
+        /* 只留一个 2px 的隐形“取帧窗口”，画面不在界面上显示 */
+        video.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;display:block;z-index:-1';
+      }
       var btn = document.getElementById('gestBtn');
       if (btn) btn.classList.add('on');
       setGestLabel('手势已开启');
