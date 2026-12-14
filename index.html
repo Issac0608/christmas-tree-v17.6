@@ -1176,6 +1176,22 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     buildMountains();
     buildGroundDust();
     bgDirty = true;
+    /* 视口一变，卡片尺寸和点距全变，老图集用不上还占内存（照片开着时不动，免得抽掉正在用的图集） */
+    if (!photoOpen && typeof flyAtlasCache !== 'undefined' && flyAtlasCache) {
+      for (var fa = 0; fa < flyAtlasCache.length; fa++) {
+        try { flyAtlasCache[fa].cv.width = 1; flyAtlasCache[fa].cv.height = 1; } catch (e) {}
+      }
+      flyAtlasCache.length = 0;
+      if (typeof preloadState !== 'undefined' && preloadState) {
+        clearTimeout(preloadState.t);
+        preloadState.t = setTimeout(function () {
+          if (photoOpen || preloadState.active) return;
+          preloadState.i = 0;
+          preloadState.active = true;
+          preloadStep();
+        }, 1400);
+      }
+    }
     updateCamMatrix();
     renderFrame();
   }
@@ -3642,7 +3658,175 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     pcard.style.zIndex = '2';
   }
 
-  function flyStart(rect, fx, fy, img, fromR) {
+  /* ---------- 首次打开照片的预热 ----------
+     旧做法：每颗点都要 save→beginPath→arc→clip→filter→drawImage→restore，
+     一张照片 7000+ 颗点，第一次点开就现算 300~400ms，卡在这里。
+     现在三件事：
+       ① 提亮整张图只做一次（缓存一张提亮副本），逐点只做 drawImage；
+       ② 烘焙好的点阵图集按「照片 + 列数 + 行数 + 点半径」缓存，重复打开直接命中；
+       ③ 页面空闲时提前把每张照片的图集烘好，第一次点开就是命中路径。 ---------- */
+  var flyAtlasCache = [], brightCache = [];
+
+  function srcTag(src) {
+    if (!src) return '0';
+    var n = src.length;
+    return n + ':' + src.slice(0, 20) + ':' + src.slice(n - 20);
+  }
+
+  function brightSrc(img) {
+    var nw = img.naturalWidth || 0, nh = img.naturalHeight || 0;
+    if (!nw || !nh) return img;
+    var sk = img.currentSrc || img.src || '';
+    for (var i = 0; i < brightCache.length; i++) {
+      if (brightCache[i].k === sk) return brightCache[i].cv;
+    }
+    var cv = document.createElement('canvas');
+    cv.width = nw; cv.height = nh;
+    var g2 = cv.getContext('2d');
+    try { g2.filter = 'brightness(1.26) saturate(1.06)'; } catch (e) {}
+    try { g2.drawImage(img, 0, 0); } catch (e) { return img; }
+    try { g2.filter = 'none'; } catch (e) {}
+    if (brightCache.length >= 2) {
+      var old = brightCache.shift();
+      try { old.cv.width = 1; old.cv.height = 1; } catch (e) {}
+    }
+    brightCache.push({ k: sk, cv: cv });
+    return cv;
+  }
+
+  /* 把整张点阵烘成一张小图集：格子 12px，圆直径 12px，画的时候按需缩放 */
+  function bakeFlyAtlas(img, cols, rows, rDot, W2, H2) {
+    var N = cols * rows;
+    var ac = Math.max(1, Math.ceil(Math.sqrt(N)));
+    var ar = Math.ceil(N / ac);
+    var cell = 12;
+    var atlas = document.createElement('canvas');
+    atlas.width = ac * cell;
+    atlas.height = ar * cell;
+    var ag = atlas.getContext('2d');
+    var sImg = brightSrc(img);
+    var nw = img.naturalWidth || 0, nh = img.naturalHeight || 0;
+    var ok = !!(nw && nh);
+    for (var gy = 0; gy < rows; gy++) {
+      for (var gx = 0; gx < cols; gx++) {
+        var q = gy * cols + gx;
+        var u = (gx + 0.5 + (dhash(q * 71 + 3) - 0.5) * 0.5) / cols;
+        var v = (gy + 0.5 + (dhash(q * 197 + 5) - 0.5) * 0.5) / rows;
+        if (u < 0.004) u = 0.004;
+        if (u > 0.996) u = 0.996;
+        if (v < 0.004) v = 0.004;
+        if (v > 0.996) v = 0.996;
+        var rr2 = rDot * (0.84 + 0.22 * dhash(q * 631 + 23));
+        var ax = (q % ac) * cell, ay = Math.floor(q / ac) * cell;
+        var ccx = ax + cell / 2, ccy = ay + cell / 2;
+        ag.save();
+        ag.beginPath();
+        ag.arc(ccx, ccy, 6, 0, 6.2831853);
+        ag.clip();
+        if (ok) {
+          var swN = (2 * rr2 / W2) * nw, shN = (2 * rr2 / H2) * nh;
+          if (swN < 1) swN = 1;
+          if (shN < 1) shN = 1;
+          var sxN = u * nw - swN / 2, syN = v * nh - shN / 2;
+          if (sxN < 0) sxN = 0;
+          if (syN < 0) syN = 0;
+          if (sxN > nw - swN) sxN = Math.max(0, nw - swN);
+          if (syN > nh - shN) syN = Math.max(0, nh - shN);
+          ag.drawImage(sImg, sxN, syN, swN, shN, ccx - 6, ccy - 6, 12, 12);
+        } else {
+          ag.fillStyle = '#f4efe0';
+          ag.fillRect(ccx - 6, ccy - 6, 12, 12);
+        }
+        ag.restore();
+      }
+    }
+    return atlas;
+  }
+
+  /* 预热专用：同样的烘焙，切成 ~9ms 一片，避免在树上抖一下 */
+  function bakeFlyAtlasAsync(img, cols, rows, rDot, W2, H2, key, done) {
+    var N = cols * rows;
+    var ac = Math.max(1, Math.ceil(Math.sqrt(N)));
+    var ar = Math.ceil(N / ac);
+    var cell = 12;
+    var atlas = document.createElement('canvas');
+    atlas.width = ac * cell;
+    atlas.height = ar * cell;
+    var ag = atlas.getContext('2d');
+    var sImg = null;
+    var nw = img.naturalWidth || 0, nh = img.naturalHeight || 0;
+    var ok = !!(nw && nh);
+    var q = 0;
+    function slice() {
+      var t0 = performance.now();
+      if (!sImg) sImg = brightSrc(img);
+      while (q < N && performance.now() - t0 < 9) {
+        var gx = q % cols, gy = (q / cols) | 0;
+        var u = (gx + 0.5 + (dhash(q * 71 + 3) - 0.5) * 0.5) / cols;
+        var v = (gy + 0.5 + (dhash(q * 197 + 5) - 0.5) * 0.5) / rows;
+        if (u < 0.004) u = 0.004;
+        if (u > 0.996) u = 0.996;
+        if (v < 0.004) v = 0.004;
+        if (v > 0.996) v = 0.996;
+        var rr2 = rDot * (0.84 + 0.22 * dhash(q * 631 + 23));
+        var ax = (q % ac) * cell, ay = Math.floor(q / ac) * cell;
+        var ccx = ax + cell / 2, ccy = ay + cell / 2;
+        ag.save();
+        ag.beginPath();
+        ag.arc(ccx, ccy, 6, 0, 6.2831853);
+        ag.clip();
+        if (ok) {
+          var swN = (2 * rr2 / W2) * nw, shN = (2 * rr2 / H2) * nh;
+          if (swN < 1) swN = 1;
+          if (shN < 1) shN = 1;
+          var sxN = u * nw - swN / 2, syN = v * nh - shN / 2;
+          if (sxN < 0) sxN = 0;
+          if (syN < 0) syN = 0;
+          if (sxN > nw - swN) sxN = Math.max(0, nw - swN);
+          if (syN > nh - shN) syN = Math.max(0, nh - shN);
+          ag.drawImage(sImg, sxN, syN, swN, shN, ccx - 6, ccy - 6, 12, 12);
+        } else {
+          ag.fillStyle = '#f4efe0';
+          ag.fillRect(ccx - 6, ccy - 6, 12, 12);
+        }
+        ag.restore();
+        q++;
+      }
+      if (q < N) { setTimeout(slice, 0); return; }
+      var dup = -1;
+      for (var ci = 0; ci < flyAtlasCache.length; ci++) if (flyAtlasCache[ci].k === key) { dup = ci; break; }
+      if (dup >= 0) {
+        try { atlas.width = 1; atlas.height = 1; } catch (e) {}
+      } else {
+        flyAtlasCache.push({ k: key, cv: atlas });
+        var maxA = (window.innerWidth < 820) ? 1 : 5;
+        while (flyAtlasCache.length > maxA) {
+          var deadA = flyAtlasCache.shift();
+          try { deadA.cv.width = 1; deadA.cv.height = 1; } catch (e) {}
+        }
+      }
+      if (done) done();
+    }
+    setTimeout(slice, 0);
+  }
+
+  /* 大照片里"照片本体"的尺寸：相纸按 5.8% 纸边、底边 2.6 倍排布 */
+  function cardPhotoSize(nW, nH) {
+    var ratio = nH / nW;
+    var PF = 0.058, PFB = PF * 2.6;
+    var maxW = Math.min(window.innerWidth * 0.80, 560);
+    var maxH = window.innerHeight * 0.84;
+    var W = Math.min(maxW / (1 + PF * 2), 500);
+    var H = W * ratio;
+    if (H + W * (PF + PFB) > maxH) {
+      W = maxH / (ratio + PF + PFB);
+      H = W * ratio;
+      if (W * (1 + PF * 2) > maxW) { W = maxW / (1 + PF * 2); H = W * ratio; }
+    }
+    return { W: Math.round(W), H: Math.round(H) };
+  }
+
+  function flyStart(rect, fx, fy, img, fromR, idx) {
     flyEnsure();
     flyStop(1);
     flyOn = true;
@@ -3697,13 +3881,26 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var N = cols * rows;
     var ac = Math.max(1, Math.ceil(Math.sqrt(N)));
     var ar = Math.ceil(N / ac);
-    var atlas = document.createElement('canvas');
-    atlas.width = ac * flyCell;
-    atlas.height = ar * flyCell;
-    var ag = atlas.getContext('2d');
-    var nw = img.naturalWidth || 0, nh = img.naturalHeight || 0;
-    var ok = !!(nw && nh);
 
+    /* 图集缓存：同样的照片、同样的点阵铺法，就复用上一次烘好的圆片 */
+    var akey = (idx == null ? -1 : idx) + '.' + srcTag(img.currentSrc || img.src) + '|' + cols + 'x' + rows + '|' + rDot.toFixed(2);
+    var atlas = null, atlasHit = false;
+    for (var fci = 0; fci < flyAtlasCache.length; fci++) {
+      if (flyAtlasCache[fci].k === akey) { atlas = flyAtlasCache[fci].cv; atlasHit = true; break; }
+    }
+    var tAtlas = performance.now();
+    if (!atlas) atlas = bakeFlyAtlas(img, cols, rows, rDot, W2, H2);
+    if (!atlasHit) {
+      flyAtlasCache.push({ k: akey, cv: atlas });
+      var maxAtlas = (window.innerWidth < 820) ? 1 : 5;
+      while (flyAtlasCache.length > maxAtlas) {
+        var deadAtlas = flyAtlasCache.shift();
+        try { deadAtlas.cv.width = 1; deadAtlas.cv.height = 1; } catch (e) {}
+      }
+    }
+    window.__perf = { atlasMs: Math.round(performance.now() - tAtlas), hit: atlasHit, cols: cols, rows: rows, at: Math.round(performance.now()), key: akey };
+
+    var tPts = performance.now();
     var br = Math.max(20, Math.min(90, fromR || minE * 0.18));
     var cnx = rect.left + W2 * 0.5, cny = rect.top + H2 * 0.5;
     var pts = [];
@@ -3730,31 +3927,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         var dlen = Math.sqrt(dx * dx + dy * dy) || 1;
         var bulge = (dhash(q * 523 + 19) - 0.5) * Math.min(200, dlen * 0.5);
 
-        /* 烘这一颗小圆片 */
+        /* 圆片已经在图集里烘好了，这里只算位置 */
         var ax = (q % ac) * flyCell, ay = Math.floor(q / ac) * flyCell;
-        var ccx = ax + flyCell / 2, ccy = ay + flyCell / 2;
-        ag.save();
-        ag.beginPath();
-        ag.arc(ccx, ccy, 6, 0, 6.2831853);
-        ag.clip();
-        if (ok) {
-          var swN = (2 * rr2 / W2) * nw, shN = (2 * rr2 / H2) * nh;
-          if (swN < 1) swN = 1;
-          if (shN < 1) shN = 1;
-          var sxN = u * nw - swN / 2, syN = v * nh - shN / 2;
-          if (sxN < 0) sxN = 0;
-          if (syN < 0) syN = 0;
-          if (sxN > nw - swN) sxN = Math.max(0, nw - swN);
-          if (syN > nh - shN) syN = Math.max(0, nh - shN);
-          /* 颗粒太小，稍微提亮一点才看得见 */
-          try { ag.filter = 'brightness(1.26) saturate(1.06)'; } catch (e) {}
-          ag.drawImage(img, sxN, syN, swN, shN, ccx - 6, ccy - 6, 12, 12);
-          try { ag.filter = 'none'; } catch (e) {}
-        } else {
-          ag.fillStyle = '#f4efe0';
-          ag.fillRect(ccx - 6, ccy - 6, 12, 12);
-        }
-        ag.restore();
 
         pts.push({
           sx: sx, sy: sy, tx: tx, ty: ty,
@@ -3770,6 +3944,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         });
       }
     }
+    if (window.__perf) window.__perf.ptsMs = Math.round(performance.now() - tPts);
     /* 时间轴：谁先落位谁先长大，最后一颗长满再显影 */
     var lastEnd = 0, firstLand = 1e9;
     for (var pi = 0; pi < pts.length; pi++) {
@@ -3916,16 +4091,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         var ratio = nH / nW;
         /* 拍立得纸边：四周 5.8%，底边 2.6 倍（和浮空小照片同一套比例） */
         var PF = 0.058, PFB = PF * 2.6;
-        var maxW = Math.min(window.innerWidth * 0.80, 560);
-        var maxH = window.innerHeight * 0.84;
-        var W = Math.min(maxW / (1 + PF * 2), 500);
-        var H = W * ratio;
-        if (H + W * (PF + PFB) > maxH) {
-          W = maxH / (ratio + PF + PFB);
-          H = W * ratio;
-          if (W * (1 + PF * 2) > maxW) { W = maxW / (1 + PF * 2); H = W * ratio; }
-        }
-        W = Math.round(W); H = Math.round(H);
+        var szNow = cardPhotoSize(nW, nH);
+        var W = szNow.W, H = szNow.H;
         var padX = Math.max(5, Math.round(W * PF));
         var padB = Math.round(padX * 2.6);
         pcard.style.width = (W + padX * 2) + 'px';
@@ -4035,7 +4202,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           if (ir2 && ir2.width > 40 && ir2.height > 40) r2 = ir2;
         } catch (e) { r2 = null; }
         if (!r2) r2 = pcard.getBoundingClientRect();
-        try { flyStart(r2, openSrcX, openSrcY, pimg, (pendingPhoto && pendingPhoto.hitR) || 24); } catch (e) {}
+        try { flyStart(r2, openSrcX, openSrcY, pimg, (pendingPhoto && pendingPhoto.hitR) || 24, (pendingPhoto && pendingPhoto.photoIdx != null) ? pendingPhoto.photoIdx : -1); } catch (e) {}
         /* 照片本体这时只是一层极淡的底，粒子落位它才真正显影 */
         if (cardAnim) { cardAnim.cancel(); cardAnim = null; }
         /* 冻结调试时不跑 CSS 动画，直接由粒子层写 opacity */
@@ -4133,6 +4300,15 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       photoGifts[i].opened = shattered;
       photoGifts[i].hideUntil = 0;
       if (!shattered) photoGifts[i].openAnim = 0;
+    }
+    /* 照片关上之后，把预热接着跑完（已经烘过的会直接跳过） */
+    if (typeof preloadStep === 'function') {
+      setTimeout(function () {
+        if (photoOpen || preloadState.active) return;
+        preloadState.i = 0;
+        preloadState.active = true;
+        preloadStep();
+      }, 900);
     }
   }
 
@@ -4443,6 +4619,91 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     refreshSlots();
     buildPhotoGifts();
   });
+
+  /* ---------- 空闲预热：把每张照片的点阵图集提前烘好 ----------
+     一次只烘一张，切片执行（每片 ~9ms），不和开场动画、照片弹层抢帧。
+     这样"第一次点开照片"走的就是缓存命中路径，不再现算 100ms+ 的点阵。 ---------- */
+  var preloadState = { i: 0, running: false, busy: false, active: false };
+  function preloadStep() {
+    if (preloadState.busy) return;
+    if (photoOpen || shatter.level > 0.10) { setTimeout(preloadStep, 900); return; }
+    var idx = -1;
+    for (var i = preloadState.i; i < 15; i++) {
+      if (photos[i]) { idx = i; break; }
+    }
+    if (idx < 0) { preloadState.running = false; preloadState.active = false; return; }
+    var im = photoImgs[idx];
+    if (!im) {
+      try { im = new Image(); im.src = photos[idx]; photoImgs[idx] = im; } catch (e) {}
+    }
+    if (!im || !im.naturalWidth) {
+      try { if (im && im.decode) im.decode().catch(function () {}); } catch (e) {}
+      setTimeout(preloadStep, 260);
+      return;
+    }
+    preloadState.i = idx + 1;
+    var t0 = performance.now();
+    var cols = 0, rows = 0, rDot = 0, W2 = 0, H2 = 0, akey = '';
+    try {
+      var FX = window.PHOTO_FX || (window.PHOTO_FX = {});
+      cardTexture(idx);
+      var sz = cardPhotoSize(im.naturalWidth, im.naturalHeight);
+      var DEN = (FX.density != null ? FX.density : 2.0);
+      W2 = sz.W; H2 = sz.H;
+      var minE = Math.min(W2, H2);
+      var step = Math.max(2.5, Math.min(13, minE / 46 / DEN));
+      cols = Math.max(4, Math.round(W2 / step));
+      rows = Math.max(4, Math.round(H2 / step));
+      var cap = FX.cap || 12000;
+      if (cols * rows > cap) {
+        var ff = Math.sqrt((cols * rows) / cap);
+        step *= ff;
+        cols = Math.max(4, Math.round(W2 / step));
+        rows = Math.max(4, Math.round(H2 / step));
+      }
+      var rMax = Math.min(W2 / cols, H2 / rows);
+      rDot = Math.max(0.7, rMax * (FX.dotScale || 0.077));
+      akey = idx + '.' + srcTag(im.currentSrc || im.src) + '|' + cols + 'x' + rows + '|' + rDot.toFixed(2);
+    } catch (e) { setTimeout(preloadStep, 200); return; }
+
+    var has = false;
+    for (var c2 = 0; c2 < flyAtlasCache.length; c2++) {
+      if (flyAtlasCache[c2].k === akey) { has = true; break; }
+    }
+    if (has) {
+      window.__preloadMs = (window.__preloadMs || 0) + Math.round(performance.now() - t0);
+      window.__preloadCount = (window.__preloadCount || 0) + 1;
+      setTimeout(preloadStep, 120);
+      return;
+    }
+    preloadState.busy = true;
+    bakeFlyAtlasAsync(im, cols, rows, rDot, W2, H2, akey, function () {
+      preloadState.busy = false;
+      window.__preloadMs = (window.__preloadMs || 0) + Math.round(performance.now() - t0);
+      window.__preloadCount = (window.__preloadCount || 0) + 1;
+      setTimeout(preloadStep, 140);
+    });
+  }
+
+  setTimeout(function () {
+    if (window.__preloadOff || preloadState.active || window.__preloadCount) return;
+    preloadState.i = 0;
+    preloadState.running = true;
+    preloadState.active = true;
+    setTimeout(preloadStep, 700);
+  }, 4600);
+
+  /* 仅调试用：?preload=1 立刻预热第一张，用来对比"预热命中"和"冷启动"两种点开耗时 */
+  try {
+    if (/[?&]preload=1/.test(location.search)) {
+      setTimeout(function () {
+        if (preloadState.active) return;
+        preloadState.i = 0;
+        preloadState.active = true;
+        preloadStep();
+      }, 260);
+    }
+  } catch (e) {}
 
   /* ================= 摄像头手势 ================= */
   var GEST = {
@@ -4982,13 +5243,15 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var _zf = /[?&]zoomfix=([0-9]+)/.exec(location.search);
     if (_zf) window.__ZOOMFIX = parseFloat(_zf[1]);
     var _ao = /[?&]autoopen=([0-9]+)/.exec(location.search);
+    var _aod = /[?&]aodelay=([0-9]+)/.exec(location.search);
+    var _aoMs = _aod ? parseInt(_aod[1], 10) : 1300;
     if (_ao) setTimeout(function () {
       var k = 0, want = parseInt(_ao[1], 10);
       for (var i = 0; i < photoGifts.length; i++) {
         if (!photos[photoGifts[i].photoIdx]) continue;
         if (k++ >= want) { openPhoto(photoGifts[i]); return; }
       }
-    }, 1300);
+    }, _aoMs);
   } catch (e) {}
 
   /* 仅调试用：?pic=N&src=<图片地址> 直接把第 N 张照片摊开，方便离线验证边缘像素层 */
