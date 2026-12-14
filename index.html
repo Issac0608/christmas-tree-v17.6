@@ -737,13 +737,13 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
             gg2.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',' + (a0 * aM * GRAD_TOP) + ')');
             return gg2;
           };
-          ctx.strokeStyle = helixGrad(146, 192, 255, 0.105);
+          ctx.strokeStyle = helixGrad(146, 192, 255, 0.089);
           ctx.lineWidth = treeH * 0.028;
           ctx.stroke();
-          ctx.strokeStyle = helixGrad(206, 232, 255, 0.20);
+          ctx.strokeStyle = helixGrad(206, 232, 255, 0.170);
           ctx.lineWidth = treeH * 0.0115;
           ctx.stroke();
-          ctx.strokeStyle = helixGrad(252, 255, 255, 0.52);
+          ctx.strokeStyle = helixGrad(252, 255, 255, 0.442);
           ctx.lineWidth = Math.max(1, treeH * 0.0030);
           ctx.stroke();
         }
@@ -767,13 +767,13 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         ctx.beginPath();
         ctx.moveTo(sxA[i0], syA[i0]);
         for (var q = i0 + 1; q <= i1; q++) ctx.lineTo(sxA[q], syA[q]);
-        ctx.strokeStyle = 'rgba(146,192,255,' + (0.17 * aS) + ')';
+        ctx.strokeStyle = 'rgba(146,192,255,' + (0.145 * aS) + ')';
         ctx.lineWidth = treeH * 0.030;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(206,232,255,' + (0.30 * aS) + ')';
+        ctx.strokeStyle = 'rgba(206,232,255,' + (0.255 * aS) + ')';
         ctx.lineWidth = treeH * 0.0125;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(252,255,255,' + (0.90 * aS) + ')';
+        ctx.strokeStyle = 'rgba(252,255,255,' + (0.765 * aS) + ')';
         ctx.lineWidth = Math.max(1.1, treeH * 0.0034);
         ctx.stroke();
       }
@@ -795,7 +795,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           var zA2 = (szA[j0] + szA[j1]) * 0.5;
           var fr2 = zA2 >= 0 ? 1 : 0.34;
           var f2 = Math.pow(1 - (sN - 1) / segsN, 1.9);
-          ctx.strokeStyle = 'rgba(248,253,255,' + (0.62 * f2 * fr2 * fade * rv * treeGrad(pts[j0].t)) + ')';
+          ctx.strokeStyle = 'rgba(248,253,255,' + (0.53 * f2 * fr2 * fade * rv * treeGrad(pts[j0].t)) + ')';
           ctx.lineWidth = Math.max(0.8, treeH * 0.0046 * (0.45 + 0.55 * f2));
           ctx.beginPath();
           ctx.moveTo(sxA[j0], syA[j0]);
@@ -805,7 +805,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         var ih = Math.round(hp * iEnd);
         if (pts[ih].t <= sw + 0.004) {
           var hs3 = treeH * 0.034 * (0.9 + 0.18 * Math.sin(t * 3.1 + rb.ph));
-          ctx.globalAlpha = clamp((0.62 + 0.30 * Math.sin(t * 3.1 + rb.ph)) *
+          ctx.globalAlpha = clamp((0.54 + 0.26 * Math.sin(t * 3.1 + rb.ph)) *
                                   (szA[ih] >= 0 ? 1 : 0.45) * fade * rv * treeGrad(pts[ih].t), 0, 1);
           ctx.drawImage(SPR.ice2, sxA[ih] - hs3 / 2, syA[ih] - hs3 / 2, hs3, hs3);
           ctx.globalAlpha = 1;
@@ -2539,7 +2539,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       /* 灯芯：整条一次描出来，逐段闪烁交给灯点去做（省性能也够亮） */
       var lw = Math.max(1.1, treeH * 0.0042);
       ctx.lineWidth = lw;
-      ctx.strokeStyle = 'rgba(250,253,255,0.14)';
+      ctx.strokeStyle = 'rgba(250,253,255,0.118)';
       ctx.beginPath();
       for (var a2 = 0; a2 < n; a2++) {
         if (a2 === 0) ctx.moveTo(garX[a2], garY[a2]); else ctx.lineTo(garX[a2], garY[a2]);
