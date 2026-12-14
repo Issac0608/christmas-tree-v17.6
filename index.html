@@ -546,88 +546,55 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   var needles = [], ornaments = [], bulbs = [];
 
-  function addNeedle(x, y, z, h, sizeScale, warm) {
-    /* 粒子树：整棵树由冰白 / 冷蓝的小光点堆出来，warm 的点偏暖白，形成星尘层次 */
+  function addNeedle(x, y, z, h, sizeScale, shell) {
+    /* 视频里的树没有枝干：树形全靠粒子密度 + 明暗关系堆出来。
+       外壳的粒子亮、内部的粒子暗，边缘再压一档，锥形就"浮"出来了。 */
     var roll = Math.random();
     var spr = roll < 0.50 ? SPR.ice0
             : roll < 0.76 ? SPR.ice1
             : roll < 0.94 ? SPR.ice2
             : SPR.ice3;
-    if (warm && roll < 0.62) spr = roll < 0.34 ? SPR.ice2 : SPR.ice0;
     var rAt = radiusAt(h) || 0.0001;
     var rel = Math.sqrt(x * x + z * z) / rAt;
+    var big = Math.random() < 0.05;
     needles.push({
       kind: 'n', x: x, y: y, z: z, h: h, spr: spr,
-      size: (0.0028 + Math.random() * 0.0022) * (sizeScale || 1),
-      alpha: 0.46 + Math.random() * 0.44,
+      size: ((big ? 0.0052 : 0.0022) + Math.random() * (big ? 0.0018 : 0.0016)) * (sizeScale || 1),
+      alpha: (shell ? (0.66 + Math.random() * 0.34) : (0.24 + Math.random() * 0.34)) * (big ? 0.46 : 1),
       radRel: clamp(rel, 0, 1.2),
       reveal: 1, rz: 0, sx: 0, sy: 0, persp: 1,
       sd: Math.random() * Math.PI * 2,
       sr: 0.35 + Math.random() * 0.75,
-      /* 背侧靠内的针叶每四颗留一颗用来画（另外三颗永远被前面那层挡住） */
       _q: (needles.length % 4) === 0 ? 1 : 0
     });
   }
 
   var branchesGeo = [];
 
-  (function buildBranches() {
-    var levels = 30;
-    for (var L = 0; L < levels; L++) {
-      var t = 0.03 + (L / (levels - 1)) * 0.955;
-      var baseY = t - 0.5;
-      var span = radiusAt(t);
-      var branches = 4 + Math.round(4 * (1 - t));
-      for (var b = 0; b < branches; b++) {
-        var az = (b / branches) * Math.PI * 2 + L * 0.62 + (Math.random() - 0.5) * 0.4;
-        var segs = 3 + Math.round(6 * (1 - t * 0.55));
-        var ca = Math.cos(az), sa = Math.sin(az);
-        branchesGeo.push({ t: t, az: az, span: span, y: baseY, seed: Math.random() });
-        for (var s = 1; s <= segs; s++) {
-          var u = s / segs;
-          var rr = span * Math.pow(u, 0.92) * (0.96 + Math.random() * 0.08);
-          var droop = 0.052 * Math.pow(u, 1.9) * (0.7 + (1 - t));
-          var jx = (Math.random() - 0.5) * 0.013;
-          var jy = (Math.random() - 0.5) * 0.013;
-          var jz = (Math.random() - 0.5) * 0.013;
-          var sc = 0.82 + 0.42 * u;
-          addNeedle(rr * ca + jx, baseY - droop + jy, rr * sa + jz, t, sc, u > 0.55);
-          if (Math.random() < 0.56) {
-            addNeedle(rr * ca * 0.80 - sa * 0.007, baseY - droop * 0.78 + 0.004,
-                      rr * sa * 0.80 + ca * 0.007, t, sc * 0.9, false);
-          }
-        }
-        /* 枝尖的针叶簇，让每一层都有明显的"枝梢" */
-        for (var tip = 0; tip < 3; tip++) {
-          var dz = (tip - 1.5) * 0.048;
-          var tr = span * (1.0 + tip * 0.02);
-          addNeedle(tr * ca - sa * dz, baseY - 0.062 - tip * 0.004, tr * sa + ca * dz,
-                    t, 1.25 + Math.random() * 0.3, true);
-        }
-      }
+  /* 纯粒子锥：没有枝条、没有树干，只有壳层 + 内芯 + 塔尖的密度差 */
+  (function buildDust() {
+    var N = mobile ? 3600 : 6200;
+    for (var i = 0; i < N; i++) {
+      var t = 1 - Math.pow(Math.random(), 0.66);        /* 下宽上窄，自然下密上疏 */
+      var r0 = radiusAt(t);
+      var shell = Math.random() < 0.80;
+      var rr = r0 * (shell ? (0.82 + Math.random() * 0.24)
+                           : (0.08 + Math.random() * 0.74));
+      var th = Math.random() * Math.PI * 2;
+      var yy = t - 0.5 - 0.004 + (Math.random() - 0.5) * 0.008;
+      addNeedle(rr * Math.cos(th), yy, rr * Math.sin(th), t,
+                shell ? (1.0 + Math.random() * 0.2) : (0.8 + Math.random() * 0.2), shell);
+    }
+    /* 塔尖再补一层：半径收得很小的地方也要有足够的点 */
+    var n2 = mobile ? 420 : 620;
+    for (var j = 0; j < n2; j++) {
+      var t2 = 0.55 + Math.random() * 0.44;
+      var r2 = radiusAt(t2) * (0.10 + 0.92 * Math.random());
+      var a2 = Math.random() * Math.PI * 2;
+      addNeedle(r2 * Math.cos(a2), t2 - 0.505, r2 * Math.sin(a2), t2, 1.05, true);
     }
   })();
 
-  (function buildInner() {
-    var innerN = mobile ? 1550 : 1800;
-    for (var i = 0; i < innerN; i++) {
-      var t = 1 - Math.pow(Math.random(), 0.85);
-      var rad = radiusAt(t) * (0.18 + 0.74 * Math.random());
-      var th = Math.random() * Math.PI * 2;
-      addNeedle(rad * Math.cos(th), t - 0.5 - 0.01, rad * Math.sin(th), t, 0.85, false);
-    }
-  })();
-
-  (function buildTipCap() {
-    /* 上半截单独加密：半径收得很小的地方也要有足够的圆点，树尖才不透空 */
-    var n = mobile ? 540 : 700;
-    for (var i = 0; i < n; i++) {
-      var t = 0.50 + Math.random() * 0.495;
-      var rad = radiusAt(t) * (0.10 + 0.90 * Math.random());
-      var th = Math.random() * Math.PI * 2;
-      addNeedle(rad * Math.cos(th), t - 0.5 - 0.006, rad * Math.sin(th), t, 1.05, false);
-    }
-  })();
   (function buildOrnaments() {
     var palette = [SPR.gold, SPR.red, SPR.silver, SPR.gold, SPR.red];
     for (var i = 0; i < 26; i++) {
@@ -664,7 +631,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   /* ================= 光带（视频里那种一圈圈发光环） ================= */
   var ribbons = [];
   (function buildRibbons() {
-    var rings = 6;
+    var rings = 9;
     for (var r = 0; r < rings; r++) {
       var tt = 0.055 + (r / (rings - 1)) * 0.885;
       var rad = radiusAt(tt) * 1.055 + 0.004;
@@ -722,14 +689,14 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           else ctx.lineTo(sxA[p], syA[p]);
         }
         var aM = rv * pulse * fade * (front ? 1 : 0.38) * (rb.dim || 1);
-        ctx.strokeStyle = 'rgba(146,192,255,' + (0.10 * aM) + ')';
-        ctx.lineWidth = treeH * 0.021;
+        ctx.strokeStyle = 'rgba(146,192,255,' + (0.17 * aM) + ')';
+        ctx.lineWidth = treeH * 0.030;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(206,232,255,' + (0.19 * aM) + ')';
-        ctx.lineWidth = treeH * 0.0088;
+        ctx.strokeStyle = 'rgba(206,232,255,' + (0.34 * aM) + ')';
+        ctx.lineWidth = treeH * 0.0125;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(252,255,255,' + (0.50 * aM) + ')';
-        ctx.lineWidth = Math.max(1, treeH * 0.0024);
+        ctx.strokeStyle = 'rgba(252,255,255,' + (0.88 * aM) + ')';
+        ctx.lineWidth = Math.max(1.2, treeH * 0.0034);
         ctx.stroke();
       }
 
@@ -1561,13 +1528,13 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ctx.ellipse(cx, botY, bRx, bRy, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    /* 锥形暗底：一叠低透明度椭圆叠出柔和边缘，粒子才像"黑绒上的星尘" */
+    /* 很淡的锥形暗底：只为了让白色粒子"浮"在夜色里，不带任何枝干结构 */
     if (!window.__ab || !window.__ab.darkcone) {
-      ctx.globalAlpha = clamp(1 - env * 0.9, 0.1, 1) * bodyFade * 0.9;
-      ctx.fillStyle = 'rgba(5,13,22,0.062)';
-      for (var q = 0; q < 22; q++) {
-        var tq = q / 21;
-        var yq = cy + (tq - 0.5) * treeH * 1.0;
+      ctx.globalAlpha = clamp(1 - env * 0.9, 0.1, 1) * bodyFade;
+      ctx.fillStyle = 'rgba(5,13,22,0.030)';
+      for (var q = 0; q < 24; q++) {
+        var tq = q / 23;
+        var yq = cy + (tq - 0.5) * treeH;
         var rq = radiusAt(Math.min(0.995, tq)) * treeH * 0.94 * (1 + env * 0.10);
         if (rq < 1) continue;
         ctx.beginPath();
@@ -1702,7 +1669,6 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var env = shatterEnv();
 
     drawTreeBody(env);
-    drawBranches(env);
 
     for (var i = 0; i < needles.length; i++) {
       var n = needles[i];
@@ -1832,6 +1798,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ctx.globalCompositeOperation = 'source-over';
 
     var nAlpha = -1;
+    /* 粒子用叠加混合：越密越亮，锥形的"明暗关系"就靠这个堆出来 */
+    ctx.globalCompositeOperation = 'lighter';
     for (var r = 0; r < renderRefs.length; r++) {
       var it = renderRefs[r];
       if (it.kind === 'n') {
@@ -1840,7 +1808,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
            少了近三成绘制调用，正面看过去一样密 */
         if (it._q === 0 && it.rz < -0.045 && it.radRel < 0.74) continue;
         if (window.__ab && window.__ab.needles) continue;
-        var depth = 0.28 + 0.72 * (0.5 + it.rz / (2 * R));
+        var depth = 0.44 + 0.56 * (0.5 + it.rz / (2 * R));
         var size = it.size * treeH * it.persp * 3.62;
         var shellA = 0.78 + 0.22 * clamp(it.radRel, 0, 1);
         if (env > 0) shellA *= (it.soft === undefined ? 1 : it.soft);
@@ -1849,7 +1817,13 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         var na = Math.round(clamp(depth, 0, 1) * it.reveal * it.alpha * shellA * 12) / 12;
         if (na !== nAlpha) { ctx.globalAlpha = na; nAlpha = na; }
         ctx.drawImage(it.spr, it.sx - size / 2, it.sy - size / 2, size, size);
-      } else if (it.kind === 'c') {
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    nAlpha = -1;
+    for (var r2 = 0; r2 < renderRefs.length; r2++) {
+      var it = renderRefs[r2];
+      if (it.kind === 'c') {
         nAlpha = -1;
         /* 灯珠本体：实心彩球 + 一点高光，颜色才看得清（光晕在下一轮 lighter 里加） */
         if (it.reveal <= 0) continue;
@@ -2293,7 +2267,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       /* 灯芯：整条一次描出来，逐段闪烁交给灯点去做（省性能也够亮） */
       var lw = Math.max(1.1, treeH * 0.0042);
       ctx.lineWidth = lw;
-      ctx.strokeStyle = 'rgba(250,253,255,0.20)';
+      ctx.strokeStyle = 'rgba(250,253,255,0.14)';
       ctx.beginPath();
       for (var a2 = 0; a2 < n; a2++) {
         if (a2 === 0) ctx.moveTo(garX[a2], garY[a2]); else ctx.lineTo(garX[a2], garY[a2]);
