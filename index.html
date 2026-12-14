@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Christmas Tree · v17.6</title>
-<meta name="description" content="极光下的圣诞树：礼物从树身扩散，藏着照片的礼物可以拆开。">
+<meta name="description" content="极光下的圣诞树：长按树身碎开，礼物飞散，藏着照片的礼物会自己打开。">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Noto+Serif+SC:wght@300;400;600&display=swap">
 <style>
 :root{
@@ -307,7 +307,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 </style>
 </head>
 <body>
-<canvas id="stage" aria-label="极光下的圣诞树，礼物可以拆开看照片"></canvas>
+<canvas id="stage" aria-label="极光下的圣诞树，长按可以碎开看照片"></canvas>
 <div class="vignette"></div>
 <div class="grain"></div>
 
@@ -336,7 +336,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 </header>
 
 <p class="legend" id="legend">
-  <span id="legendText">拖动旋转 &nbsp;&middot;&nbsp; 滚轮缩放 &nbsp;&middot;&nbsp; 长按树身碎开 / 再长按复原 &nbsp;&middot;&nbsp; 点<b>发光</b>的礼物拆照片</span>
+  <span id="legendText">拖动旋转 &nbsp;&middot;&nbsp; 滚轮缩放 &nbsp;&middot;&nbsp; 长按树身碎开 / 再长按复原 &nbsp;&middot;&nbsp; 碎开后点照片放大</span>
   <span class="legend-x" id="legendX" role="button" tabindex="0" aria-label="关闭提示" title="关闭提示">&#10005;</span>
 </p>
 
@@ -373,7 +373,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         <span>藏在礼物里的照片 <b id="albumCount">0/15</b></span>
         <button class="mini-btn" id="pickMany">一次选 15 张</button>
       </div>
-      <p class="panel-tip">照片只存在这台设备的浏览器里，不会上传。只有装了照片的礼物才发光、才拆得开；破碎时照片会自己打开、一直面向你。</p>
+      <p class="panel-tip">照片只存在这台设备的浏览器里，不会上传。藏照片的礼物混在树脚下，不发光也不可点；长按树身碎开后，它们会自己打开、一直面向你。</p>
       <div class="slots" id="slots"></div>
       <p class="panel-tip" id="albumTip">已用 0 / 15</p>
     </section>
@@ -391,11 +391,11 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       <li><b>旋转</b><span>按住拖动左右旋转；快速甩动后会带着惯性慢慢停下。</span></li>
       <li><b>缩放</b><span>滚轮前后推拉镜头，手机上双指捏合缩放。</span></li>
       <li><b>破碎</b><span>在树身上长按约半秒，整棵树连同礼物散开；再长按一次复原。</span></li>
-      <li><b>看照片</b><span>点会发光、带金色光圈的礼物，礼物盒打开，照片浮出来。</span></li>
+      <li><b>看照片</b><span>长按树身碎开，藏照片的礼物跟着散开，照片自己浮出来；点照片可放大。</span></li>
       <li><b>破碎时</b><span>所有礼物飞散，照片自己打开并一直面向屏幕，点照片可放大查看，查看时树暂停旋转。</span></li>
       <li><b>重出现</b><span>右上角循环箭头：树重新长一遍，已经放进去的照片不受影响。</span></li>
       <li><b>布置</b><span>右侧箭头打开：拖动滑块调整树下礼物的数量；一次可加 15 张照片。</span></li>
-      <li><b>手势</b><span>开启摄像头后：食指与拇指捏合选礼物，手掌左右滑动转树，张开手掌破碎，握拳复原。</span></li>
+      <li><b>手势</b><span>开启摄像头后：手掌左右滑动转树，张开手掌破碎，握拳复原；碎开后食指与拇指捏合点照片。</span></li>
     </ul>
     <div class="gfoot"><button class="mini-btn" id="guideClose">知道了</button></div>
   </div>
@@ -817,14 +817,16 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     photoGifts = [];
     var filled = [];
     for (var i = 0; i < 15; i++) if (photos[i]) filled.push(i);
+    /* 树形态下不再有"树上的照片礼物"：它们跟普通礼物一起堆在树脚下，
+       外观、配色、光效完全一致（不发光、不可点）；长按碎开后照样飞成星环。 */
     for (var k = 0; k < filled.length; k++) {
       var idx = filled[k];
-      var slot = k % 9;
       var th = (k / Math.max(1, filled.length)) * Math.PI * 2 + 0.5;
-      var yy = 0.38 - (slot % 5) * 0.19 + (slot > 4 ? 0.06 : 0);
-      var rad = radiusAt(clamp(yy + 0.5, 0, 1)) + 0.042 + (k % 3) * 0.022;
-      var g = makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), 0.026 + (k % 3) * 0.003, true, 'orbit');
+      var s = 0.0165 + (k % 3) * 0.0024;
+      var ringR = 0.395 + (k % 3) * 0.037;
+      var g = makeGift(ringR * Math.cos(th), -0.5 + s, ringR * Math.sin(th), s, true, 'ground');
       g.photoIdx = idx;
+      g.rotY = Math.floor(Math.random() * 4) * (Math.PI / 2) + 0.12;
       /* 照片分三道纬线挂在球面上，像星环一样绕 */
       var band = k % 3, perBand = Math.ceil(filled.length / 3);
       g.ringLat = [-0.10, 0.34, 0.70][band] + (Math.random() - 0.5) * 0.05;
@@ -833,7 +835,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       g.ringRad = 0.96 + Math.random() * 0.05;
       /* 照片本体挂在光球外面一圈，比礼物离球更远 */
       g.pcRad = 1.24 + band * 0.035;
-      g.bobAmp = 0.010 + Math.random() * 0.010;
+      g.bobAmp = 0;
       photoGifts.push(g);
     }
     allGifts = groundGifts.concat(decoGifts, photoGifts);
@@ -1840,16 +1842,6 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       tmpV[i].y = tmpV[i].sy;
     }
 
-    /* 高光提醒：藏照片的礼物 */
-    if (g.hasPhoto && !g.opened) {
-      var halo = s * treeH * g.persp * 4.2;
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.34 + 0.30 * Math.sin(t * 2.2 + g.bob);
-      ctx.drawImage(SPR.gold, g.sx - halo / 2, g.sy - halo / 2, halo, halo);
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
-    }
-
     var order = [];
     for (var f = 0; f < FACES.length; f++) {
       var fa = FACES[f];
@@ -1874,25 +1866,6 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       } else if (face.ribbon === 1) {
         ribbonBand(pts, 0.44, 0.56, ribbonCol, 0.92 * ga);
       }
-    }
-
-    /* 可拆提示环 */
-    if (g.hasPhoto && !g.opened) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = 'rgba(255,222,160,' + (0.55 + 0.40 * Math.sin(t * 2.2 + g.bob)) + ')';
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.arc(g.sx, g.sy, g.s * g.grow * treeH * g.persp * 1.32, 0, Math.PI * 2);
-      ctx.stroke();
-
-      var sp2 = g.s * g.grow * treeH * g.persp * 0.55;
-      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 3 + g.bob);
-      ctx.drawImage(SPR.spark, g.sx + Math.cos(t * 1.1 + g.bob) * sp2 * 2.2 - 7,
-                            g.sy + Math.sin(t * 1.1 + g.bob) * sp2 * 1.6 - 7, 14, 14);
-      ctx.drawImage(SPR.spark, g.sx + Math.cos(t * 1.1 + g.bob + 2.4) * sp2 * 2.0 - 5,
-                            g.sy + Math.sin(t * 1.1 + g.bob + 2.4) * sp2 * 1.4 - 5, 10, 10);
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
     }
 
     /* 开盒瞬间：光从盒子里涌出来，盒身淡出 */
@@ -2751,12 +2724,13 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var HOLD_MS = 520;
 
   function giftAt(x, y) {
-    var best = null, bestD = 1e9;
     var shattered = shatter.level > 0.12;
+    /* 树完整时礼物只是装饰：不响应点击 / 捏取，也不弹照片 */
+    if (!shattered) return null;
+    var best = null, bestD = 1e9;
     for (var i = 0; i < photoGifts.length; i++) {
       var g = photoGifts[i];
       if (g.opened && !shattered) continue;      /* 破碎时"打开"的相纸也能点 */
-      if (!shattered && g.grow < 0.6) continue;
       var dx = x - (shattered && g.cardSx ? g.cardSx : g.sx);
       var dy = y - (shattered && g.cardSy ? g.cardSy : g.sy);
       var d = Math.sqrt(dx * dx + dy * dy);
@@ -4613,7 +4587,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (albumTip) albumTip.textContent = '已用 ' + filled + ' / 15';
     document.getElementById('legendText').innerHTML = filled === 0
       ? '拖动旋转 &nbsp;&middot;&nbsp; 长按树身碎开 / 再长按复原 &nbsp;&middot;&nbsp; 右侧<b>圣诞布置</b>里放入照片，礼物才会藏起它们'
-      : '拖动旋转 &nbsp;&middot;&nbsp; 长按树身碎开 / 再长按复原 &nbsp;&middot;&nbsp; 点击<b>发光</b>的礼物拆照片';
+      : '拖动旋转 &nbsp;&middot;&nbsp; 长按树身碎开 / 再长按复原 &nbsp;&middot;&nbsp; 碎开后点照片放大';
   }
 
   /* 一张图压缩成 dataURL（批量添加时 15 张也不会撑爆 localStorage） */
