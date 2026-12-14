@@ -429,6 +429,18 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var W = 0, H = 0, DPR = 1, cx = 0, cy = 0, treeH = 0, mobile = false;
+  var BRIGHT_K = (function () {
+    try {
+      var m = /[?&]b=([0-9.]+)/.exec(location.search);
+      if (m) { var v = parseFloat(m[1]); if (v > 0.2 && v < 4) return v; }
+    } catch (eB) {}
+    return 1;
+  })();
+  try {
+    mobile = window.innerWidth < 820 ||
+             (window.matchMedia && window.matchMedia('(pointer: coarse)').matches &&
+              window.innerWidth < 1100);
+  } catch (e0) { mobile = false; }
   var giftLayoutMobile = null;
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -554,13 +566,21 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
             : roll < 0.76 ? SPR.ice1
             : roll < 0.94 ? SPR.ice2
             : SPR.ice3;
+    var rgb = roll < 0.50 ? [0.847, 0.925, 1.000]
+            : roll < 0.76 ? [0.588, 0.769, 1.000]
+            : roll < 0.94 ? [1.000, 0.988, 0.949]
+            : [0.518, 0.925, 0.871];
     var rAt = radiusAt(h) || 0.0001;
     var rel = Math.sqrt(x * x + z * z) / rAt;
-    var big = Math.random() < 0.05;
+    var big = Math.random() < 0.022;
+    var spark = !big && Math.random() < 0.075;
+    var sz = ((big ? 0.0052 : 0.0022) + Math.random() * (big ? 0.0018 : 0.0016)) * (sizeScale || 1);
+    var al = (shell ? (0.62 + Math.random() * 0.34) : (0.22 + Math.random() * 0.32)) * (big ? 0.40 : 1);
+    if (spark) { sz *= 1.30; al *= 1.95; }
     needles.push({
-      kind: 'n', x: x, y: y, z: z, h: h, spr: spr,
-      size: ((big ? 0.0052 : 0.0022) + Math.random() * (big ? 0.0018 : 0.0016)) * (sizeScale || 1),
-      alpha: (shell ? (0.66 + Math.random() * 0.34) : (0.24 + Math.random() * 0.34)) * (big ? 0.46 : 1),
+      kind: 'n', x: x, y: y, z: z, h: h, spr: spr, rgb: rgb,
+      size: sz,
+      alpha: al,
       radRel: clamp(rel, 0, 1.2),
       reveal: 1, rz: 0, sx: 0, sy: 0, persp: 1,
       sd: Math.random() * Math.PI * 2,
@@ -573,7 +593,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   /* 纯粒子锥：没有枝条、没有树干，只有壳层 + 内芯 + 塔尖的密度差 */
   (function buildDust() {
-    var N = mobile ? 3200 : 5500;
+    var N = mobile ? 25000 : 55000;
     for (var i = 0; i < N; i++) {
       var t = 1 - Math.pow(Math.random(), 0.66);        /* 下宽上窄，自然下密上疏 */
       var r0 = radiusAt(t);
@@ -589,7 +609,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var TCLOUD = 10;
     for (var tc = 0; tc < TCLOUD; tc++) {
       var tk = tc / TCLOUD + 0.010;
-      var cntT = mobile ? 46 : 78;
+      var cntT = mobile ? 120 : 240;
       for (var ci = 0; ci < cntT; ci++) {
         var tt = tk + (Math.random() - 0.5) * 0.020;
         if (tt <= 0.015 || tt >= 0.985) continue;
@@ -601,7 +621,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     }
 
     /* 塔尖再补一层：半径收得很小的地方也要有足够的点 */
-    var n2 = mobile ? 420 : 620;
+    var n2 = mobile ? 900 : 1500;
     for (var j = 0; j < n2; j++) {
       var t2 = 0.55 + Math.random() * 0.44;
       var r2 = radiusAt(t2) * (0.10 + 0.92 * Math.random());
@@ -1709,6 +1729,215 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     }
   }
 
+  /* ================= WebGL 粒子层 =================
+     55k 颗粒子如果逐颗 drawImage，光调用开销就吃满一帧；
+     这里把静止的粒子位置一次性传进显存，每帧只改几个 uniform，一次 drawArrays 画完。
+     破碎只是把位置按 uEnv 从"树的原始位置"插值到"球壳位置"，仍然零额外的 JS 循环。 */
+  var glCv = document.createElement('canvas');
+  var glCtx = null, glInited = false, glOk = false, glProg = null, glLoc = {}, glBufDust = null;
+  var glDustN = 0;
+
+  var GL_VS = [
+    'attribute vec3 aPos;',
+    'attribute vec3 aShl;',
+    'attribute vec3 aCol;',
+    'attribute vec4 aAux;',
+    'uniform float uCosY, uSinY, uCosP, uSinP, uDist, uTreeH, uCx, uCy, uW, uH, uEnv, uSweep, uDPR, uSizeMul, uR, uBright;',
+    'varying float vA;',
+    'varying vec3 vC;',
+    'void main() {',
+    '  vec3 p = mix(aPos, aShl, uEnv);',
+    '  float rx = p.x * uCosY - p.z * uSinY;',
+    '  float rz = p.x * uSinY + p.z * uCosY;',
+    '  float ry = p.y * uCosP - rz * uSinP;',
+    '  float rz2 = p.y * uSinP + rz * uCosP;',
+    '  float persp = uDist / (uDist - rz2);',
+    '  float sx = uCx + rx * uTreeH * persp;',
+    '  float sy = uCy - ry * uTreeH * persp;',
+    '  gl_Position = vec4(sx / uW * 2.0 - 1.0, 1.0 - sy / uH * 2.0, 0.0, 1.0);',
+    '  gl_PointSize = clamp(aAux.x * uTreeH * persp * uSizeMul * uDPR, 1.0, 16.0);',
+    '  float reveal = clamp((uSweep - aAux.z) / 0.12, 0.0, 1.0);',
+    '  float depth = 0.44 + 0.56 * (0.5 + rz2 / (2.0 * uR));',
+    '  float soft = mix(1.0, aAux.w, step(0.0005, uEnv));',
+    '  vA = aAux.y * reveal * depth * soft * uBright;',
+    '  vC = aCol;',
+    '}'
+  ].join('\n');
+
+  var GL_FS = [
+    'precision mediump float;',
+    'varying float vA;',
+    'varying vec3 vC;',
+    'void main() {',
+    '  vec2 d = gl_PointCoord * 2.0 - 1.0;',
+    '  float r2 = dot(d, d);',
+    '  if (r2 > 1.0) discard;',
+    '  float a = 1.0 - r2;',
+    '  a = a * a * a;',
+    '  float core = max(0.0, 1.0 - r2 * 2.6);',
+    '  vec3 col = vC + vec3(0.50, 0.53, 0.58) * core * core;',
+    '  col = min(col, vec3(1.0));',
+    '  float A = vA * a;',
+    '  gl_FragColor = vec4(col * A, A);',
+    '}'
+  ].join('\n');
+
+  function glShader(type, src) {
+    var sh = glCtx.createShader(type);
+    glCtx.shaderSource(sh, src);
+    glCtx.compileShader(sh);
+    if (!glCtx.getShaderParameter(sh, glCtx.COMPILE_STATUS)) return null;
+    return sh;
+  }
+
+  function initGL() {
+    if (glInited) return glOk;
+    glInited = true;
+    try {
+      var opts = { alpha: true, premultipliedAlpha: true, antialias: false,
+                   depth: false, stencil: false, powerPreference: 'high-performance' };
+      glCtx = glCv.getContext('webgl', opts) || glCv.getContext('experimental-webgl', opts);
+      if (!glCtx) { glOk = false; return false; }
+      var vs = glShader(glCtx.VERTEX_SHADER, GL_VS);
+      var fs = glShader(glCtx.FRAGMENT_SHADER, GL_FS);
+      if (!vs || !fs) { glOk = false; return false; }
+      var pr = glCtx.createProgram();
+      glCtx.attachShader(pr, vs);
+      glCtx.attachShader(pr, fs);
+      glCtx.linkProgram(pr);
+      if (!glCtx.getProgramParameter(pr, glCtx.LINK_STATUS)) { glOk = false; return false; }
+      glProg = pr;
+      glCtx.useProgram(pr);
+      var names = ['aPos', 'aShl', 'aCol', 'aAux'];
+      for (var a = 0; a < names.length; a++) {
+        glLoc[names[a]] = glCtx.getAttribLocation(pr, names[a]);
+      }
+      ['uCosY', 'uSinY', 'uCosP', 'uSinP', 'uDist', 'uTreeH', 'uCx', 'uCy',
+       'uW', 'uH', 'uEnv', 'uSweep', 'uDPR', 'uSizeMul', 'uR', 'uBright'].forEach(function (nm) {
+        glLoc[nm] = glCtx.getUniformLocation(pr, nm);
+      });
+
+      var n = needles.length;
+      var pos = new Float32Array(n * 3);
+      var shl = new Float32Array(n * 3);
+      var col = new Float32Array(n * 3);
+      var aux = new Float32Array(n * 4);
+      for (var i = 0; i < n; i++) {
+        var o = needles[i];
+        shellDir(o, 0.7);
+        var rr = SPH_R * o._rf;
+        pos[i * 3] = o.x; pos[i * 3 + 1] = o.y; pos[i * 3 + 2] = o.z;
+        shl[i * 3] = o._ux * rr;
+        shl[i * 3 + 1] = SPH_CY + o._uy * rr;
+        shl[i * 3 + 2] = o._uz * rr;
+        var c = o.rgb || [0.85, 0.92, 1.0];
+        col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
+        aux[i * 4] = o.size;
+        aux[i * 4 + 1] = o.alpha * (0.78 + 0.22 * clamp(o.radRel, 0, 1));
+        aux[i * 4 + 2] = o.h;
+        aux[i * 4 + 3] = 1 - 0.66 * clamp((o._rf - SPH_SOFT0) / (1 - SPH_SOFT0), 0, 1);
+      }
+      glDustN = n;
+      glBufDust = glCtx.createBuffer();
+      glCtx.bindBuffer(glCtx.ARRAY_BUFFER, glBufDust);
+      var total = n * 13;
+      var inter = new Float32Array(total);
+      for (var j = 0; j < n; j++) {
+        var k = j * 13;
+        inter[k] = pos[j * 3]; inter[k + 1] = pos[j * 3 + 1]; inter[k + 2] = pos[j * 3 + 2];
+        inter[k + 3] = shl[j * 3]; inter[k + 4] = shl[j * 3 + 1]; inter[k + 5] = shl[j * 3 + 2];
+        inter[k + 6] = col[j * 3]; inter[k + 7] = col[j * 3 + 1]; inter[k + 8] = col[j * 3 + 2];
+        inter[k + 9] = aux[j * 4]; inter[k + 10] = aux[j * 4 + 1];
+        inter[k + 11] = aux[j * 4 + 2]; inter[k + 12] = aux[j * 4 + 3];
+      }
+      glCtx.bufferData(glCtx.ARRAY_BUFFER, inter, glCtx.STATIC_DRAW);
+      var stride = 13 * 4;
+      glCtx.enableVertexAttribArray(glLoc.aPos);
+      glCtx.vertexAttribPointer(glLoc.aPos, 3, glCtx.FLOAT, false, stride, 0);
+      glCtx.enableVertexAttribArray(glLoc.aShl);
+      glCtx.vertexAttribPointer(glLoc.aShl, 3, glCtx.FLOAT, false, stride, 12);
+      glCtx.enableVertexAttribArray(glLoc.aCol);
+      glCtx.vertexAttribPointer(glLoc.aCol, 3, glCtx.FLOAT, false, stride, 24);
+      glCtx.enableVertexAttribArray(glLoc.aAux);
+      glCtx.vertexAttribPointer(glLoc.aAux, 4, glCtx.FLOAT, false, stride, 36);
+      glCtx.blendFunc(glCtx.ONE, glCtx.ONE);
+      glCtx.enable(glCtx.BLEND);
+      glCtx.disable(glCtx.DEPTH_TEST);
+      glOk = true;
+    } catch (e) {
+      glOk = false;
+    }
+    try { window.__glOk = glOk; window.__dustN = glDustN; } catch (e2) {}
+    return glOk;
+  }
+
+  function renderGLDust(t, env) {
+    var cw = canvas.width, ch = canvas.height;
+    if (glCv.width !== cw || glCv.height !== ch) {
+      glCv.width = cw; glCv.height = ch;
+      glCtx.viewport(0, 0, cw, ch);
+    }
+    glCtx.clearColor(0, 0, 0, 0);
+    glCtx.clear(glCtx.COLOR_BUFFER_BIT);
+    glCtx.useProgram(glProg);
+    glCtx.bindBuffer(glCtx.ARRAY_BUFFER, glBufDust);
+    glCtx.uniform1f(glLoc.uCosY, cam.cosY);
+    glCtx.uniform1f(glLoc.uSinY, cam.sinY);
+    glCtx.uniform1f(glLoc.uCosP, cam.cosP);
+    glCtx.uniform1f(glLoc.uSinP, cam.sinP);
+    glCtx.uniform1f(glLoc.uDist, cam.effDist);
+    glCtx.uniform1f(glLoc.uTreeH, treeH);
+    glCtx.uniform1f(glLoc.uCx, cx);
+    glCtx.uniform1f(glLoc.uCy, cy);
+    glCtx.uniform1f(glLoc.uW, W);
+    glCtx.uniform1f(glLoc.uH, H);
+    glCtx.uniform1f(glLoc.uEnv, env);
+    glCtx.uniform1f(glLoc.uSweep, sweepH());
+    glCtx.uniform1f(glLoc.uDPR, DPR);
+    glCtx.uniform1f(glLoc.uSizeMul, 3.10);
+    glCtx.uniform1f(glLoc.uR, R);
+    glCtx.uniform1f(glLoc.uBright, (window.__BRIGHT !== undefined ? window.__BRIGHT : (mobile ? 0.215 : 0.185) * BRIGHT_K));
+    glCtx.drawArrays(glCtx.POINTS, 0, glDustN);
+  }
+
+  function drawGlowLayer(t, env) {
+    if (!initGL()) return;
+    renderGLDust(t, env);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 1;
+    ctx.drawImage(glCv, 0, 0, W, H);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  /* 没有 WebGL 的设备：退回 2D，但只抽稀着画，免得卡死 */
+  function drawDustFallback(t, env) {
+    var step = Math.max(1, Math.ceil(needles.length / 5000));
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < needles.length; i += step) {
+      var o = needles[i];
+      var h = o.h, sw = sweepH();
+      var rev = clamp((sw - h) / 0.12, 0, 1);
+      if (rev <= 0) continue;
+      var px = o.x, py = o.y, pz = o.z;
+      if (env > 0) {
+        shellDir(o, 0.7);
+        var rr = SPH_R * o._rf;
+        px = o.x + (o._ux * rr - o.x) * env;
+        py = o.y + (SPH_CY + o._uy * rr - o.y) * env;
+        pz = o.z + (o._uz * rr - o.z) * env;
+      }
+      proj(px, py, pz, glTmp);
+      var sz = o.size * treeH * glTmp.p * 3.62;
+      ctx.globalAlpha = clamp(o.alpha * rev * (0.44 + 0.56 * (0.5 + glTmp.rz / (2 * R))), 0, 1);
+      ctx.drawImage(SPR.ice0, glTmp.sx - sz / 2, glTmp.sy - sz / 2, sz, sz);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
+  var glTmp = { sx: 0, sy: 0, rz: 0, p: 1 };
+
   function drawTreeAndGifts(t) {
     if (window.__ab && window.__ab.tree) return;
     renderRefs.length = 0;
@@ -1716,25 +1945,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
     drawTreeBody(env);
 
-    for (var i = 0; i < needles.length; i++) {
-      var n = needles[i];
-      if (env > 0) {
-        /* 针叶飞到球壳上：方向取了"随机球面 + 一点点原方向"，半径带厚度 */
-        shellDir(n, 0.7);
-        var nr = SPH_R * n._rf;
-        var ntx = n._ux * nr, nty = SPH_CY + n._uy * nr, ntz = n._uz * nr;
-        var rx0 = n.x + (ntx - n.x) * env;
-        var rz0 = n.z + (ntz - n.z) * env;
-        var ry0 = n.y + (nty - n.y) * env;
-        n.soft = 1 - 0.66 * clamp((n._rf - SPH_SOFT0) / (1 - SPH_SOFT0), 0, 1);
-        proj(rx0, ry0, rz0, n);
-      } else {
-        n.soft = 1;
-        proj(n.x, n.y, n.z, n);
-      }
-      n.reveal = revealAlpha(n.h);
-      renderRefs.push(n);
-    }
+    /* 粒子树：WebGL 一次画完；没有 WebGL 就退回抽稀的 2D */
+    if (initGL()) drawGlowLayer(t, env);
+    else drawDustFallback(t, env);
+
     for (var o = 0; o < ornaments.length; o++) {
       var orn = ornaments[o];
       if (env > 0) {
