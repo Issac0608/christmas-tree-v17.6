@@ -573,7 +573,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   /* 纯粒子锥：没有枝条、没有树干，只有壳层 + 内芯 + 塔尖的密度差 */
   (function buildDust() {
-    var N = mobile ? 3600 : 6200;
+    var N = mobile ? 3200 : 5500;
     for (var i = 0; i < N; i++) {
       var t = 1 - Math.pow(Math.random(), 0.66);        /* 下宽上窄，自然下密上疏 */
       var r0 = radiusAt(t);
@@ -585,6 +585,21 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       addNeedle(rr * Math.cos(th), yy, rr * Math.sin(th), t,
                 shell ? (1.0 + Math.random() * 0.2) : (0.8 + Math.random() * 0.2), shell);
     }
+    /* 每层裙边补一圈往外散的碎粒子：层层绒边，轮廓不再是一条光滑圆锥 */
+    var TCLOUD = 10;
+    for (var tc = 0; tc < TCLOUD; tc++) {
+      var tk = tc / TCLOUD + 0.010;
+      var cntT = mobile ? 46 : 78;
+      for (var ci = 0; ci < cntT; ci++) {
+        var tt = tk + (Math.random() - 0.5) * 0.020;
+        if (tt <= 0.015 || tt >= 0.985) continue;
+        var rT = radiusAt(tt) * (0.96 + Math.random() * 0.16);
+        var aT = Math.random() * Math.PI * 2;
+        addNeedle(rT * Math.cos(aT), tt - 0.5 + (Math.random() - 0.5) * 0.012,
+                  rT * Math.sin(aT), tt, 1.12, Math.random() < 0.66);
+      }
+    }
+
     /* 塔尖再补一层：半径收得很小的地方也要有足够的点 */
     var n2 = mobile ? 420 : 620;
     for (var j = 0; j < n2; j++) {
@@ -677,52 +692,83 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         sxA[i] = rbTmp.sx; syA[i] = rbTmp.sy; szA[i] = rbTmp.rz;
       }
       var pulse = 0.86 + 0.14 * Math.sin(t * 1.5 + rb.ph);
-      for (var pass = 0; pass < 2; pass++) {
-        var front = pass === 1;
-        ctx.beginPath();
-        var open = false;
-        for (var p = 0; p < n; p++) {
-          if (pts[p].t > sw + 0.004) { open = false; continue; }
-          var isF = szA[p] >= 0;
-          if (isF !== front) { open = false; continue; }
-          if (!open) { ctx.moveTo(sxA[p], syA[p]); open = true; }
-          else ctx.lineTo(sxA[p], syA[p]);
+
+      if (rb.helix) {
+        for (var pass = 0; pass < 2; pass++) {
+          var front = pass === 1;
+          ctx.beginPath();
+          var open = false;
+          for (var p = 0; p < n; p++) {
+            if (pts[p].t > sw + 0.004) { open = false; continue; }
+            var isF = szA[p] >= 0;
+            if (isF !== front) { open = false; continue; }
+            if (!open) { ctx.moveTo(sxA[p], syA[p]); open = true; }
+            else ctx.lineTo(sxA[p], syA[p]);
+          }
+          var aM = rv * pulse * fade * (front ? 1 : 0.38) * (rb.dim || 1);
+          ctx.strokeStyle = 'rgba(146,192,255,' + (0.105 * aM) + ')';
+          ctx.lineWidth = treeH * 0.028;
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(206,232,255,' + (0.20 * aM) + ')';
+          ctx.lineWidth = treeH * 0.0115;
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(252,255,255,' + (0.52 * aM) + ')';
+          ctx.lineWidth = Math.max(1, treeH * 0.0030);
+          ctx.stroke();
         }
-        var aM = rv * pulse * fade * (front ? 1 : 0.38) * (rb.dim || 1);
-        ctx.strokeStyle = 'rgba(146,192,255,' + (0.17 * aM) + ')';
+        continue;
+      }
+
+      /* 环切成小段：每段亮度被一层缓慢流动的噪声调制，
+         有的地方亮成一道光，有的地方沉进粒子云里，环才像"从树里透出来"的 */
+      var SEG = 12, iEnd = n - 1;
+      for (var sI = 0; sI < SEG; sI++) {
+        var i0 = Math.round((sI / SEG) * iEnd);
+        var i1 = Math.round(((sI + 1) / SEG) * iEnd);
+        if (i1 <= i0) continue;
+        if (pts[i0].t > sw + 0.004) continue;
+        var ang = (sI / SEG) * Math.PI * 2;
+        var mod = 0.34 + 0.66 * (0.5 + 0.5 * Math.sin(ang * 3.0 + rb.ph * 2.1 + t * 0.42
+                              + 0.9 * Math.sin(ang * 1.7 - t * 0.27)));
+        var zAvg = (szA[i0] + szA[i1]) * 0.5;
+        var fr = zAvg >= 0 ? 1 : 0.34;
+        var aS = rv * pulse * fade * fr * mod;
+        ctx.beginPath();
+        ctx.moveTo(sxA[i0], syA[i0]);
+        for (var q = i0 + 1; q <= i1; q++) ctx.lineTo(sxA[q], syA[q]);
+        ctx.strokeStyle = 'rgba(146,192,255,' + (0.17 * aS) + ')';
         ctx.lineWidth = treeH * 0.030;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(206,232,255,' + (0.34 * aM) + ')';
+        ctx.strokeStyle = 'rgba(206,232,255,' + (0.30 * aS) + ')';
         ctx.lineWidth = treeH * 0.0125;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(252,255,255,' + (0.88 * aM) + ')';
-        ctx.lineWidth = Math.max(1.2, treeH * 0.0034);
+        ctx.strokeStyle = 'rgba(252,255,255,' + (0.90 * aS) + ')';
+        ctx.lineWidth = Math.max(1.1, treeH * 0.0034);
         ctx.stroke();
       }
 
       /* 环上的动效：一颗亮光带着彗尾绕圈跑，奇偶环反向、速度/相位各不相同 */
-      if (!rb.helix && rv > 0.55) {
+      if (rv > 0.55) {
         var dir = (k % 2 === 0) ? 1 : -1;
         var spd = 0.16 + (k % 3) * 0.035;
         var hp = (t * spd * dir + rb.ph * 0.37) % 1;
         if (hp < 0) hp += 1;
         var tailLen = 0.26;
         var segsN = 14;
-        var iEnd = n - 1;
         for (var sN = segsN; sN >= 1; sN--) {
           var u0 = hp - tailLen * (sN / segsN);
           var u1 = hp - tailLen * ((sN - 1) / segsN);
           u0 -= Math.floor(u0); u1 -= Math.floor(u1);
-          var i0 = Math.round(u0 * iEnd), i1 = Math.round(u1 * iEnd);
-          if (pts[i0].t > sw + 0.004) continue;
-          var zAvg = (szA[i0] + szA[i1]) * 0.5;
-          var fr = zAvg >= 0 ? 1 : 0.34;
+          var j0 = Math.round(u0 * iEnd), j1 = Math.round(u1 * iEnd);
+          if (pts[j0].t > sw + 0.004) continue;
+          var zA2 = (szA[j0] + szA[j1]) * 0.5;
+          var fr2 = zA2 >= 0 ? 1 : 0.34;
           var f2 = Math.pow(1 - (sN - 1) / segsN, 1.9);
-          ctx.strokeStyle = 'rgba(248,253,255,' + (0.62 * f2 * fr * fade * rv) + ')';
+          ctx.strokeStyle = 'rgba(248,253,255,' + (0.62 * f2 * fr2 * fade * rv) + ')';
           ctx.lineWidth = Math.max(0.8, treeH * 0.0046 * (0.45 + 0.55 * f2));
           ctx.beginPath();
-          ctx.moveTo(sxA[i0], syA[i0]);
-          ctx.lineTo(sxA[i1], syA[i1]);
+          ctx.moveTo(sxA[j0], syA[j0]);
+          ctx.lineTo(sxA[j1], syA[j1]);
           ctx.stroke();
         }
         var ih = Math.round(hp * iEnd);
