@@ -445,7 +445,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   /* 树身的明暗梯度：h=1 是塔尖，h=0 是树脚 */
-  var GRAD_TOP = 0.30, GRAD_BOT = 1.50;
+  var GRAD_TOP = 0.30, GRAD_BOT = 1.20;
   function treeGrad(h) { return GRAD_BOT + (GRAD_TOP - GRAD_BOT) * clamp(h, 0, 1); }
   function easeOutCubic(k) { var p = 1 - k; return 1 - p * p * p; }
 
@@ -733,7 +733,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           var helixGrad = function (r, g, b, a0) {
             var gg2 = ctx.createLinearGradient(0, gy0, 0, gy1);
             gg2.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',' + (a0 * aM * GRAD_BOT) + ')');
-            gg2.addColorStop(0.55, 'rgba(' + r + ',' + g + ',' + b + ',' + (a0 * aM * 0.78) + ')');
+            gg2.addColorStop(0.55, 'rgba(' + r + ',' + g + ',' + b + ',' + (a0 * aM * 0.72) + ')');
             gg2.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',' + (a0 * aM * GRAD_TOP) + ')');
             return gg2;
           };
@@ -1770,7 +1770,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     '  float reveal = clamp((uSweep - aAux.z) / 0.12, 0.0, 1.0);',
     '  float depth = 0.44 + 0.56 * (0.5 + rz2 / (2.0 * uR));',
     '  float soft = mix(1.0, aAux.w, step(0.0005, uEnv));',
-    '  float grad = mix(1.50, 0.30, clamp(aAux.z, 0.0, 1.0));',
+    '  float grad = mix(1.20, 0.30, clamp(aAux.z, 0.0, 1.0));',
     '  vA = aAux.y * reveal * depth * soft * uBright * grad;',
     '  vC = aCol;',
     '}'
