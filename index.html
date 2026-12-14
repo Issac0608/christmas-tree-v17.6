@@ -2889,7 +2889,6 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   /* ---------- 照片边缘粒子化：中间成片，越靠外越碎成星尘点阵 ---------- */
   var photoMaskURL = null, photoMaskCache = {};
-  var edgeMaskCache = {};
   var photoMaskTimer = 0, photoMaskSeq = [], photoMaskIdx = 0;
   /* 点阵的格距跟着照片在屏幕上显示的大小走：大图点更细、小图点更粗，
      这样不管什么尺寸的照片，边缘的碎点看起来都是同一量级 */
@@ -4111,23 +4110,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           cpEl.style.bottom = Math.round(padB * 0.30) + 'px';
         }
       } catch (e) {}
-      /* 边缘 7% 交给上面的像素粒子层，这里只给照片自己加一道四边渐隐。
-         注意：此刻弹层还没显示，getBoundingClientRect() 会是 0×0，
-         所以尺寸直接用上面算好的 W/H（遮罩是 100% 100% 拉伸，和实际像素无关）。 */
-      try {
-        var ekW = W, ekH = H;
-        if (!(ekW > 40 && ekH > 40)) {
-          var er = pimg.getBoundingClientRect();
-          ekW = er.width || Math.max(120, window.innerWidth * 0.4);
-          ekH = er.height || ekW * 1.35;
-        }
-        var ek = Math.round(ekW) + 'x' + Math.round(ekH);
-        if (!edgeMaskCache[ek]) edgeMaskCache[ek] = buildEdgeMask(ekW, ekH);
-        pimg.style.webkitMaskImage = edgeMaskCache[ek];
-        pimg.style.maskImage = edgeMaskCache[ek];
-        pimg.style.webkitMaskSize = pimg.style.maskSize = '100% 100%';
-        pimg.style.webkitMaskRepeat = pimg.style.maskRepeat = 'no-repeat';
-      } catch (e) {}
+      /* 照片四边保持硬边，不做渐隐（按用户要求撤回边缘遮罩） */
       return;
 
       /* 照片在屏幕上实际多宽，决定了点阵该多细 */
@@ -4654,8 +4637,6 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       var FX = window.PHOTO_FX || (window.PHOTO_FX = {});
       cardTexture(idx);
       var sz = cardPhotoSize(im.naturalWidth, im.naturalHeight);
-      var ek = sz.W + 'x' + sz.H;
-      if (!edgeMaskCache[ek]) edgeMaskCache[ek] = buildEdgeMask(sz.W, sz.H);
       var DEN = (FX.density != null ? FX.density : 2.0);
       W2 = sz.W; H2 = sz.H;
       var minE = Math.min(W2, H2);
