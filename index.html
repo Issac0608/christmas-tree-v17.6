@@ -444,6 +444,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var giftLayoutMobile = null;
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  /* 树身的明暗梯度：h=1 是塔尖，h=0 是树脚 */
+  var GRAD_TOP = 0.30, GRAD_BOT = 1.50;
+  function treeGrad(h) { return GRAD_BOT + (GRAD_TOP - GRAD_BOT) * clamp(h, 0, 1); }
   function easeOutCubic(k) { var p = 1 - k; return 1 - p * p * p; }
 
   /* ================= 光点贴图 ================= */
@@ -726,13 +729,21 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
             else ctx.lineTo(sxA[p], syA[p]);
           }
           var aM = rv * pulse * fade * (front ? 1 : 0.38) * (rb.dim || 1);
-          ctx.strokeStyle = 'rgba(146,192,255,' + (0.105 * aM) + ')';
+          var gy0 = cy + treeH * 0.52, gy1 = cy - treeH * 0.52;
+          var helixGrad = function (r, g, b, a0) {
+            var gg2 = ctx.createLinearGradient(0, gy0, 0, gy1);
+            gg2.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',' + (a0 * aM * GRAD_BOT) + ')');
+            gg2.addColorStop(0.55, 'rgba(' + r + ',' + g + ',' + b + ',' + (a0 * aM * 0.78) + ')');
+            gg2.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',' + (a0 * aM * GRAD_TOP) + ')');
+            return gg2;
+          };
+          ctx.strokeStyle = helixGrad(146, 192, 255, 0.105);
           ctx.lineWidth = treeH * 0.028;
           ctx.stroke();
-          ctx.strokeStyle = 'rgba(206,232,255,' + (0.20 * aM) + ')';
+          ctx.strokeStyle = helixGrad(206, 232, 255, 0.20);
           ctx.lineWidth = treeH * 0.0115;
           ctx.stroke();
-          ctx.strokeStyle = 'rgba(252,255,255,' + (0.52 * aM) + ')';
+          ctx.strokeStyle = helixGrad(252, 255, 255, 0.52);
           ctx.lineWidth = Math.max(1, treeH * 0.0030);
           ctx.stroke();
         }
@@ -752,7 +763,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
                               + 0.9 * Math.sin(ang * 1.7 - t * 0.27)));
         var zAvg = (szA[i0] + szA[i1]) * 0.5;
         var fr = zAvg >= 0 ? 1 : 0.34;
-        var aS = rv * pulse * fade * fr * mod;
+        var aS = rv * pulse * fade * fr * mod * treeGrad(pts[i0].t);
         ctx.beginPath();
         ctx.moveTo(sxA[i0], syA[i0]);
         for (var q = i0 + 1; q <= i1; q++) ctx.lineTo(sxA[q], syA[q]);
@@ -784,7 +795,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           var zA2 = (szA[j0] + szA[j1]) * 0.5;
           var fr2 = zA2 >= 0 ? 1 : 0.34;
           var f2 = Math.pow(1 - (sN - 1) / segsN, 1.9);
-          ctx.strokeStyle = 'rgba(248,253,255,' + (0.62 * f2 * fr2 * fade * rv) + ')';
+          ctx.strokeStyle = 'rgba(248,253,255,' + (0.62 * f2 * fr2 * fade * rv * treeGrad(pts[j0].t)) + ')';
           ctx.lineWidth = Math.max(0.8, treeH * 0.0046 * (0.45 + 0.55 * f2));
           ctx.beginPath();
           ctx.moveTo(sxA[j0], syA[j0]);
@@ -795,7 +806,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         if (pts[ih].t <= sw + 0.004) {
           var hs3 = treeH * 0.034 * (0.9 + 0.18 * Math.sin(t * 3.1 + rb.ph));
           ctx.globalAlpha = clamp((0.62 + 0.30 * Math.sin(t * 3.1 + rb.ph)) *
-                                  (szA[ih] >= 0 ? 1 : 0.45) * fade * rv, 0, 1);
+                                  (szA[ih] >= 0 ? 1 : 0.45) * fade * rv * treeGrad(pts[ih].t), 0, 1);
           ctx.drawImage(SPR.ice2, sxA[ih] - hs3 / 2, syA[ih] - hs3 / 2, hs3, hs3);
           ctx.globalAlpha = 1;
         }
@@ -1759,7 +1770,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     '  float reveal = clamp((uSweep - aAux.z) / 0.12, 0.0, 1.0);',
     '  float depth = 0.44 + 0.56 * (0.5 + rz2 / (2.0 * uR));',
     '  float soft = mix(1.0, aAux.w, step(0.0005, uEnv));',
-    '  vA = aAux.y * reveal * depth * soft * uBright;',
+    '  float grad = mix(1.50, 0.30, clamp(aAux.z, 0.0, 1.0));',
+    '  vA = aAux.y * reveal * depth * soft * uBright * grad;',
     '  vC = aCol;',
     '}'
   ].join('\n');
@@ -1930,7 +1942,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       }
       proj(px, py, pz, glTmp);
       var sz = o.size * treeH * glTmp.p * 3.62;
-      ctx.globalAlpha = clamp(o.alpha * rev * (0.44 + 0.56 * (0.5 + glTmp.rz / (2 * R))), 0, 1);
+      ctx.globalAlpha = clamp(o.alpha * rev * (0.44 + 0.56 * (0.5 + glTmp.rz / (2 * R))) * treeGrad(h), 0, 1);
       ctx.drawImage(SPR.ice0, glTmp.sx - sz / 2, glTmp.sy - sz / 2, sz, sz);
     }
     ctx.globalCompositeOperation = 'source-over';
