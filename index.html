@@ -769,14 +769,15 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   function buildDecoGifts() {
     decoGifts = [];
     var count = mobile ? 13 : 19;
+    /* 装饰礼物同样搬到树脚下：黄金角铺开，分内外两圈，避免全挤在同一道环上 */
     for (var i = 0; i < count; i++) {
-      /* 沿高度均匀铺开 + 黄金角错开，礼物不再挤成一坨、也不互相压住 */
-      var yy = -0.44 + (i / Math.max(1, count - 1)) * 0.88 + (Math.random() - 0.5) * 0.045;
-      var t = clamp(yy + 0.5, 0, 1);
-      var rad = radiusAt(t) + 0.024 + Math.random() * 0.052;   /* 紧贴树身，绕树旋转 */
-      var th = i * 2.399963 + 0.72 + (Math.random() - 0.5) * 0.18;
-      var sz = (0.012 + Math.random() * 0.019) * (mobile ? 0.86 : 1);
-      decoGifts.push(makeGift(rad * Math.cos(th), yy, rad * Math.sin(th), sz, false, 'orbit'));
+      var outer = (i % 3 === 0);
+      var ringR = outer ? (0.40 + Math.random() * 0.10) : (0.235 + Math.random() * 0.075);
+      var th = i * 2.399963 + 1.90 + (Math.random() - 0.5) * 0.26;
+      var sz = (0.0125 + Math.random() * 0.0165) * (mobile ? 0.92 : 1);
+      var g = makeGift(ringR * Math.cos(th), -0.5 + sz, ringR * Math.sin(th), sz, false, 'ground');
+      g.rotY = Math.floor(Math.random() * 4) * (Math.PI / 2) + 0.12;
+      decoGifts.push(g);
     }
   }
 
