@@ -664,7 +664,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   /* ================= 光带（视频里那种一圈圈发光环） ================= */
   var ribbons = [];
   (function buildRibbons() {
-    var rings = 8;
+    var rings = 6;
     for (var r = 0; r < rings; r++) {
       var tt = 0.055 + (r / (rings - 1)) * 0.885;
       var rad = radiusAt(tt) * 1.055 + 0.004;
@@ -722,15 +722,50 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
           else ctx.lineTo(sxA[p], syA[p]);
         }
         var aM = rv * pulse * fade * (front ? 1 : 0.38) * (rb.dim || 1);
-        ctx.strokeStyle = 'rgba(146,192,255,' + (0.105 * aM) + ')';
-        ctx.lineWidth = treeH * 0.028;
+        ctx.strokeStyle = 'rgba(146,192,255,' + (0.10 * aM) + ')';
+        ctx.lineWidth = treeH * 0.021;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(206,232,255,' + (0.20 * aM) + ')';
-        ctx.lineWidth = treeH * 0.0115;
+        ctx.strokeStyle = 'rgba(206,232,255,' + (0.19 * aM) + ')';
+        ctx.lineWidth = treeH * 0.0088;
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(252,255,255,' + (0.52 * aM) + ')';
-        ctx.lineWidth = Math.max(1, treeH * 0.0030);
+        ctx.strokeStyle = 'rgba(252,255,255,' + (0.50 * aM) + ')';
+        ctx.lineWidth = Math.max(1, treeH * 0.0024);
         ctx.stroke();
+      }
+
+      /* 环上的动效：一颗亮光带着彗尾绕圈跑，奇偶环反向、速度/相位各不相同 */
+      if (!rb.helix && rv > 0.55) {
+        var dir = (k % 2 === 0) ? 1 : -1;
+        var spd = 0.16 + (k % 3) * 0.035;
+        var hp = (t * spd * dir + rb.ph * 0.37) % 1;
+        if (hp < 0) hp += 1;
+        var tailLen = 0.26;
+        var segsN = 14;
+        var iEnd = n - 1;
+        for (var sN = segsN; sN >= 1; sN--) {
+          var u0 = hp - tailLen * (sN / segsN);
+          var u1 = hp - tailLen * ((sN - 1) / segsN);
+          u0 -= Math.floor(u0); u1 -= Math.floor(u1);
+          var i0 = Math.round(u0 * iEnd), i1 = Math.round(u1 * iEnd);
+          if (pts[i0].t > sw + 0.004) continue;
+          var zAvg = (szA[i0] + szA[i1]) * 0.5;
+          var fr = zAvg >= 0 ? 1 : 0.34;
+          var f2 = Math.pow(1 - (sN - 1) / segsN, 1.9);
+          ctx.strokeStyle = 'rgba(248,253,255,' + (0.62 * f2 * fr * fade * rv) + ')';
+          ctx.lineWidth = Math.max(0.8, treeH * 0.0046 * (0.45 + 0.55 * f2));
+          ctx.beginPath();
+          ctx.moveTo(sxA[i0], syA[i0]);
+          ctx.lineTo(sxA[i1], syA[i1]);
+          ctx.stroke();
+        }
+        var ih = Math.round(hp * iEnd);
+        if (pts[ih].t <= sw + 0.004) {
+          var hs3 = treeH * 0.034 * (0.9 + 0.18 * Math.sin(t * 3.1 + rb.ph));
+          ctx.globalAlpha = clamp((0.62 + 0.30 * Math.sin(t * 3.1 + rb.ph)) *
+                                  (szA[ih] >= 0 ? 1 : 0.45) * fade * rv, 0, 1);
+          ctx.drawImage(SPR.ice2, sxA[ih] - hs3 / 2, syA[ih] - hs3 / 2, hs3, hs3);
+          ctx.globalAlpha = 1;
+        }
       }
     }
     ctx.restore();
