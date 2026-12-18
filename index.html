@@ -2872,7 +2872,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         proj(Math.cos(orbH) * Math.cos(g.ringLat) * rrH,
              SPH_CY + Math.sin(g.ringLat) * rrH,
              Math.sin(orbH) * Math.cos(g.ringLat) * rrH, pcT);
-        g.cardW = clamp(g.s * treeH * g.persp * 4.4, 44, 126) * 0.80 * pcCardScale();
+        g.cardW = clamp(g.s * treeH * g.persp * 4.4, 44, 126) * 0.80 * pcCardScale() * pcT.p;
         g.cardSx = pcT.sx; g.cardSy = pcT.sy;
         continue;
       }
@@ -2886,10 +2886,11 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
            SPH_CY + Math.sin(lat) * rr,
            Math.sin(orb) * Math.cos(lat) * rr, pcT);
       /* 拍立得的白边占了一圈，整体放大一点，里面那张照片才和以前一样大 */
-      var wFull = clamp(g.s * treeH * g.persp * 4.4, 44, 126) * 0.80 * pcCardScale();
+      /* 近大远小：和 3D 礼物一样乘上 proj 的 p，转到正前方最大（约 1.3 倍），不会“到前面反而显小” */
+      var wFull = clamp(g.s * treeH * g.persp * 4.4, 44, 126) * 0.80 * pcCardScale() * pcT.p;
       var cxs = pcT.sx + (g.sx - pcT.sx) * pack;
       var cys = pcT.sy + (g.sy - pcT.sy) * pack;
-      var w = wFull * (1 + 0.35 * pack);
+      var w = wFull;
       /* 球后的照片不隐藏，只压暗一点 */
       var dim = clamp(0.60 + 0.40 * (0.5 + pcT.rz / (SPH_R * 1.7)), 0.56, 1);
       var hPro = w * (tex.height / tex.width);
