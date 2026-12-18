@@ -2837,6 +2837,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   /* 破碎时照片飞出的时长与节奏：1.5 秒、由快到慢（缓出） */
   var PC_FLY_DUR = 1500;
+  /* 电脑端破碎态的拍立得卡片比手机端大 50% */
+  function pcCardScale() { return mobile ? 1 : 1.5; }
 
   function drawPhotoCards(t) {
     if (window.__ab && window.__ab.cards) return;
@@ -2870,7 +2872,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         proj(Math.cos(orbH) * Math.cos(g.ringLat) * rrH,
              SPH_CY + Math.sin(g.ringLat) * rrH,
              Math.sin(orbH) * Math.cos(g.ringLat) * rrH, pcT);
-        g.cardW = clamp(g.s * treeH * g.persp * 4.4, 44, 126) * 0.80;
+        g.cardW = clamp(g.s * treeH * g.persp * 4.4, 44, 126) * 0.80 * pcCardScale();
         g.cardSx = pcT.sx; g.cardSy = pcT.sy;
         continue;
       }
@@ -2884,7 +2886,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
            SPH_CY + Math.sin(lat) * rr,
            Math.sin(orb) * Math.cos(lat) * rr, pcT);
       /* 拍立得的白边占了一圈，整体放大一点，里面那张照片才和以前一样大 */
-      var wFull = clamp(g.s * treeH * g.persp * 4.4, 44, 126) * 0.80;
+      var wFull = clamp(g.s * treeH * g.persp * 4.4, 44, 126) * 0.80 * pcCardScale();
       var cxs = pcT.sx + (g.sx - pcT.sx) * pack;
       var cys = pcT.sy + (g.sy - pcT.sy) * pack;
       var w = wFull * (1 + 0.35 * pack);
