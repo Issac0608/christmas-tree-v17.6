@@ -569,10 +569,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
             : roll < 0.76 ? SPR.ice1
             : roll < 0.94 ? SPR.ice2
             : SPR.ice3;
-    var rgb = roll < 0.50 ? [0.720, 0.865, 1.000]
-            : roll < 0.76 ? [0.500, 0.730, 1.000]
-            : roll < 0.94 ? [0.800, 0.905, 1.000]
-            : [0.480, 0.840, 1.000];
+    var rgb = roll < 0.50 ? [0.540, 0.750, 1.000]
+            : roll < 0.76 ? [0.340, 0.590, 1.000]
+            : roll < 0.94 ? [0.640, 0.810, 1.000]
+            : [0.280, 0.690, 1.000];
     var rAt = radiusAt(h) || 0.0001;
     var rel = Math.sqrt(x * x + z * z) / rAt;
     var big = Math.random() < 0.022;
@@ -1795,7 +1795,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     '  float a = 1.0 - r2;',
     '  a = a * a * a;',
     '  float core = max(0.0, 1.0 - r2 * 2.6);',
-    '  vec3 col = vC + vec3(0.44, 0.52, 0.62) * core * core;',
+    '  vec3 col = vC + vec3(0.32, 0.46, 0.60) * core * core;',
     '  col = min(col, vec3(1.0));',
     '  float A = vA * a;',
     '  gl_FragColor = vec4(col * A, A);',
