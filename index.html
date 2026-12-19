@@ -672,7 +672,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var rings = 9;
     for (var r = 0; r < rings; r++) {
       var tt = 0.055 + (r / (rings - 1)) * 0.885;
-      var rad = radiusAt(tt) * 1.055 + 0.004;
+      /* 校准：跟螺旋灯带同一条平滑锥面（不再用带裙边锯齿的 radiusAt），各环半径随高度均匀收小 */
+      var rad = R * (1 - tt) * 1.12;
       var pts = [], N = 64;
       for (var i = 0; i <= N; i++) {
         var a = (i / N) * Math.PI * 2;
@@ -684,8 +685,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     for (var h2 = 0; h2 < 1; h2++) {
       var turns = 3.6, N2 = 240, pts2 = [];
       for (var j = 0; j <= N2; j++) {
-        var u = j / N2, t2 = 0.03 + u * 0.93;
-        var rad2 = radiusAt(t2) * (1.03 + h2 * 0.022);
+        var u = j / N2, t2 = 0.026 + u * 0.948;
+        /* 校准：完美螺旋——高度均匀、角度均匀、半径走和灯带同一条平滑锥面
+           （原来半径走 radiusAt，带 10 层裙边锯齿，螺旋线会一截一截往里外抖） */
+        var rad2 = R * (1 - t2) * 1.12;
         var a2 = h2 * Math.PI + u * turns * Math.PI * 2;
         pts2.push({ x: rad2 * Math.cos(a2), y: t2 - 0.5, z: rad2 * Math.sin(a2), t: t2 });
       }
