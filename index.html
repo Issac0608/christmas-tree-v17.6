@@ -2795,6 +2795,17 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         isw = im.naturalWidth; ish = Math.max(1, Math.round(im.naturalWidth / 1.5));
         isy = Math.round((im.naturalHeight - ish) / 2);
       }
+    } else if (im.naturalWidth < im.naturalHeight) {
+      /* 竖版照片：统一裁成固定的 3:4 画幅（居中 cover 裁剪），不管原图像素和比例，
+         所有竖版卡片做出来一样大；多出来的边裁掉 */
+      iw = 225; ih = 300;
+      if (im.naturalWidth * 4 > im.naturalHeight * 3) {
+        ish = im.naturalHeight; isw = Math.max(1, Math.round(im.naturalHeight * 0.75));
+        isx = Math.round((im.naturalWidth - isw) / 2);
+      } else {
+        isw = im.naturalWidth; ish = Math.max(1, Math.round(im.naturalWidth * 4 / 3));
+        isy = Math.round((im.naturalHeight - ish) / 2);
+      }
     } else {
       var sc = maxEdge / Math.max(im.naturalWidth, im.naturalHeight);
       iw = Math.max(44, Math.round(im.naturalWidth * sc));
@@ -2858,11 +2869,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var im = photoImgs[idx];
     return (im && im.naturalWidth > im.naturalHeight) ? 1.2 : 1;
   }
-  /* 漂浮卡片的宽度（未乘透视）：横版照片一律用固定基准 s=0.0189，不随第几张/像素/原图比例变化，全部等大 */
+  /* 漂浮卡片的宽度（未乘透视）：竖版、横版都一律用固定基准 s=0.0189，不随第几张/像素/原图比例变化，全部等大 */
   function pcCardBaseW(g) {
     var ls = pcLandScale(g.photoIdx);
-    var s = ls > 1 ? 0.0189 : g.s;
-    return clamp(s * treeH * g.persp * 4.4, 44, 126) * 0.80 * pcCardScale() * ls;
+    return clamp(0.0189 * treeH * g.persp * 4.4, 44, 126) * 0.80 * pcCardScale() * ls;
   }
 
   function drawPhotoCards(t) {
