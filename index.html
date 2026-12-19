@@ -509,27 +509,46 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var g = c.getContext('2d');
     var cx2 = 64, cy2 = 98, RR = 54;
 
-    /* 球体基底：左上方主光，右下压暗 */
+    /* 球体基底：左上方主光集中，右下大幅压暗，做出更明显的球体转折 */
     g.save();
     g.beginPath(); g.arc(cx2, cy2, RR, 0, Math.PI * 2); g.clip();
-    var sg = g.createRadialGradient(cx2 - RR * 0.36, cy2 - RR * 0.42, RR * 0.05, cx2, cy2, RR * 1.04);
-    sg.addColorStop(0.00, mix(0.78));
-    sg.addColorStop(0.15, mix(0.48));
-    sg.addColorStop(0.38, mix(0.12));
-    sg.addColorStop(0.65, mix(0));
-    sg.addColorStop(0.86, mix(-0.42));
-    sg.addColorStop(1.00, mix(-0.62));
+    var sg = g.createRadialGradient(cx2 - RR * 0.40, cy2 - RR * 0.46, RR * 0.04, cx2, cy2, RR * 1.02);
+    sg.addColorStop(0.00, mix(0.88));
+    sg.addColorStop(0.12, mix(0.58));
+    sg.addColorStop(0.32, mix(0.18));
+    sg.addColorStop(0.56, mix(0));
+    sg.addColorStop(0.78, mix(-0.52));
+    sg.addColorStop(1.00, mix(-0.80));
     g.fillStyle = sg;
     g.fillRect(0, 0, W2, H2);
 
-    /* 底部环境反光（旁边雪夜/灯串的冷光映在球底） */
+    /* 边缘暗角：球缘一圈压深，球体更“鼓” */
+    var vg = g.createRadialGradient(cx2, cy2, RR * 0.62, cx2, cy2, RR);
+    vg.addColorStop(0, 'rgba(4,8,16,0)');
+    vg.addColorStop(0.72, 'rgba(4,8,16,0.16)');
+    vg.addColorStop(1, 'rgba(4,8,16,0.52)');
+    g.fillStyle = vg;
+    g.fillRect(0, 0, W2, H2);
+
+    /* 底部环境反光（旁边雪夜/灯串的冷光映在球底，勾出下缘） */
     g.globalCompositeOperation = 'lighter';
-    var bg = g.createRadialGradient(cx2 + RR * 0.16, cy2 + RR * 0.80, 2, cx2 + RR * 0.16, cy2 + RR * 0.80, RR * 0.58);
-    bg.addColorStop(0, 'rgba(190,220,255,0.40)');
-    bg.addColorStop(0.55, 'rgba(170,205,250,0.13)');
+    var bg = g.createRadialGradient(cx2 + RR * 0.18, cy2 + RR * 0.82, 2, cx2 + RR * 0.18, cy2 + RR * 0.82, RR * 0.60);
+    bg.addColorStop(0, 'rgba(196,226,255,0.55)');
+    bg.addColorStop(0.50, 'rgba(174,208,252,0.18)');
     bg.addColorStop(1, 'rgba(160,200,250,0)');
     g.fillStyle = bg;
     g.fillRect(0, 0, W2, H2);
+    /* 右侧一点窗光反射条，增加玻璃球的真实反光感 */
+    g.save();
+    g.translate(cx2 + RR * 0.44, cy2 - RR * 0.20);
+    g.rotate(0.42);
+    g.scale(0.42, 1.5);
+    var rg = g.createRadialGradient(0, 0, 1, 0, 0, RR * 0.34);
+    rg.addColorStop(0, 'rgba(255,244,224,0.26)');
+    rg.addColorStop(1, 'rgba(255,244,224,0)');
+    g.fillStyle = rg;
+    g.beginPath(); g.arc(0, 0, RR * 0.34, 0, Math.PI * 2); g.fill();
+    g.restore();
     g.globalCompositeOperation = 'source-over';
 
     /* 金色腰线：球中间绕一圈金边 */
@@ -538,6 +557,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     eg.addColorStop(0.45, '#f0d28a');
     eg.addColorStop(0.62, '#fbeec2');
     eg.addColorStop(1, '#b68840');
+    g.strokeStyle = 'rgba(0,0,0,0.28)';
+    g.lineWidth = 2.4;
+    g.beginPath(); g.ellipse(cx2, cy2 + 2.2, RR * 0.985, RR * 0.24, 0, 0, Math.PI * 2); g.stroke();
     g.strokeStyle = eg;
     g.lineWidth = 3.4;
     g.beginPath(); g.ellipse(cx2, cy2, RR * 0.995, RR * 0.24, 0, 0, Math.PI * 2); g.stroke();
@@ -546,16 +568,16 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     g.save();
     g.translate(cx2 - RR * 0.40, cy2 - RR * 0.44);
     g.rotate(-0.62);
-    var hg = g.createRadialGradient(0, 0, 0, 0, 0, RR * 0.26);
-    hg.addColorStop(0, 'rgba(255,255,255,0.88)');
-    hg.addColorStop(0.5, 'rgba(255,255,255,0.34)');
+    var hg = g.createRadialGradient(0, 0, 0, 0, 0, RR * 0.28);
+    hg.addColorStop(0, 'rgba(255,255,255,0.97)');
+    hg.addColorStop(0.42, 'rgba(255,255,255,0.46)');
     hg.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = hg;
     g.scale(1, 0.62);
-    g.beginPath(); g.arc(0, 0, RR * 0.26, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(0, 0, RR * 0.28, 0, Math.PI * 2); g.fill();
     g.restore();
-    g.fillStyle = 'rgba(255,255,255,0.85)';
-    g.beginPath(); g.arc(cx2 - RR * 0.44, cy2 - RR * 0.50, RR * 0.055, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.96)';
+    g.beginPath(); g.arc(cx2 - RR * 0.45, cy2 - RR * 0.52, RR * 0.075, 0, Math.PI * 2); g.fill();
 
     /* 帽檐投在球上的一点阴影 */
     var cg = g.createRadialGradient(cx2, cy2 - RR * 0.96, 2, cx2, cy2 - RR * 0.96, RR * 0.55);
@@ -2239,7 +2261,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         if (it.reveal <= 0) continue;
         var lp0 = 0.30 + 0.70 * Math.pow(0.5 + 0.5 * Math.sin(t * it.spd - it.phase), 1.7);
         var ld0 = 0.55 + 0.45 * (0.5 + it.rz / (2 * R));
-        var bh0 = it.size * treeH * it.persp * 11.5 * (0.90 + 0.20 * lp0);
+        var bh0 = it.size * treeH * it.persp * 8.05 * (0.90 + 0.20 * lp0);
         var bw0 = bh0 * (it.spr.width / it.spr.height);
         ctx.globalAlpha = clamp(0.88 + 0.12 * lp0, 0, 1) * ld0 * it.reveal * (it.soft === undefined ? 1 : it.soft);
         ctx.drawImage(it.spr, it.sx - bw0 / 2, it.sy - bh0 * 0.583, bw0, bh0);
@@ -2272,8 +2294,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         var lpu = 0.30 + 0.70 * Math.pow(0.5 + 0.5 * Math.sin(t * it2.spd - it2.phase), 1.7);
         var lde = 0.55 + 0.45 * (0.5 + it2.rz / (2 * R));
         if (env > 0) lde *= 1;
-        var lsz = it2.size * treeH * it2.persp * 14.0 * (0.90 + 0.20 * lpu);
-        ctx.globalAlpha = (0.08 + 0.15 * lpu) * lde * it2.reveal * (it2.soft === undefined ? 1 : it2.soft);
+        var lsz = it2.size * treeH * it2.persp * 10.6 * (0.90 + 0.20 * lpu);
+        ctx.globalAlpha = (0.08 + 0.14 * lpu) * lde * it2.reveal * (it2.soft === undefined ? 1 : it2.soft);
         ctx.drawImage(it2.halo || SPR.halo0, it2.sx - lsz / 2, it2.sy - lsz / 2, lsz, lsz);
       }
     }
