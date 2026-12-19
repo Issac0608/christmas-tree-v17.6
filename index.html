@@ -2783,9 +2783,23 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (cc && cc.img === im) return cc.cv;
     /* 拍立得：一整张白相纸，照片压在中间，四边留白、底部留得明显更宽 */
     var maxEdge = 300;
-    var sc = maxEdge / Math.max(im.naturalWidth, im.naturalHeight);
-    var iw = Math.max(44, Math.round(im.naturalWidth * sc));
-    var ih = Math.max(44, Math.round(im.naturalHeight * sc));
+    var iw, ih, isx = 0, isy = 0, isw = im.naturalWidth, ish = im.naturalHeight;
+    if (im.naturalWidth > im.naturalHeight) {
+      /* 横版照片：统一裁成固定的 3:2 画幅（居中 cover 裁剪），不管原图像素和比例，
+         所有横版卡片做出来一样大；多出来的边裁掉 */
+      iw = 300; ih = 200;
+      if (im.naturalWidth * 2 > im.naturalHeight * 3) {
+        isw = Math.max(1, Math.round(im.naturalHeight * 1.5)); ish = im.naturalHeight;
+        isx = Math.round((im.naturalWidth - isw) / 2);
+      } else {
+        isw = im.naturalWidth; ish = Math.max(1, Math.round(im.naturalWidth / 1.5));
+        isy = Math.round((im.naturalHeight - ish) / 2);
+      }
+    } else {
+      var sc = maxEdge / Math.max(im.naturalWidth, im.naturalHeight);
+      iw = Math.max(44, Math.round(im.naturalWidth * sc));
+      ih = Math.max(44, Math.round(im.naturalHeight * sc));
+    }
     var pad = Math.max(5, Math.round(Math.max(iw, ih) * 0.058));
     var padB = Math.round(pad * 2.6);
     var cw = iw + pad * 2;
@@ -2822,7 +2836,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     g2.save();
     rrect(pad, pad, iw, ih, Math.max(1, rr * 0.5));
     g2.clip();
-    g2.drawImage(im, pad, pad, iw, ih);
+    g2.drawImage(im, isx, isy, isw, ish, pad, pad, iw, ih);
     /* 照片压进相纸的一道细暗边 */
     g2.strokeStyle = 'rgba(40,32,20,0.26)';
     g2.lineWidth = Math.max(1, iw * 0.010);
@@ -2843,6 +2857,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   function pcLandScale(idx) {
     var im = photoImgs[idx];
     return (im && im.naturalWidth > im.naturalHeight) ? 1.2 : 1;
+  }
+  /* 漂浮卡片的宽度（未乘透视）：横版照片一律用固定基准 s=0.0189，不随第几张/像素/原图比例变化，全部等大 */
+  function pcCardBaseW(g) {
+    var ls = pcLandScale(g.photoIdx);
+    var s = ls > 1 ? 0.0189 : g.s;
+    return clamp(s * treeH * g.persp * 4.4, 44, 126) * 0.80 * pcCardScale() * ls;
   }
 
   function drawPhotoCards(t) {
@@ -2877,7 +2897,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         proj(Math.cos(orbH) * Math.cos(g.ringLat) * rrH,
              SPH_CY + Math.sin(g.ringLat) * rrH,
              Math.sin(orbH) * Math.cos(g.ringLat) * rrH, pcT);
-        g.cardW = clamp(g.s * treeH * g.persp * 4.4, 44, 126) * 0.80 * pcCardScale() * pcT.p * pcLandScale(g.photoIdx);
+        g.cardW = pcCardBaseW(g) * pcT.p;
         g.cardSx = pcT.sx; g.cardSy = pcT.sy;
         continue;
       }
@@ -2892,7 +2912,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
            Math.sin(orb) * Math.cos(lat) * rr, pcT);
       /* 拍立得的白边占了一圈，整体放大一点，里面那张照片才和以前一样大 */
       /* 近大远小：和 3D 礼物一样乘上 proj 的 p，转到正前方最大（约 1.3 倍），不会“到前面反而显小” */
-      var wFull = clamp(g.s * treeH * g.persp * 4.4, 44, 126) * 0.80 * pcCardScale() * pcT.p * pcLandScale(g.photoIdx);
+      var wFull = pcCardBaseW(g) * pcT.p;
       var cxs = pcT.sx + (g.sx - pcT.sx) * pack;
       var cys = pcT.sy + (g.sy - pcT.sy) * pack;
       var w = wFull;
