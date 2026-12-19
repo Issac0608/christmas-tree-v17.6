@@ -507,6 +507,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ice2:    glowSprite('255,252,242', 1.00, 0.22),
     ice3:    glowSprite('132,236,222', 0.92, 0.28),
     spark:   glowSprite('255,214,150', 1.0, 0.30),
+    pink0:   glowSprite('255,132,200', 0.98, 0.28),
+    pink1:   glowSprite('255,178,226', 0.94, 0.28),
+    blue1:   glowSprite('112,170,255', 0.96, 0.27),
     lamp0:   glowSprite('255,86,74', 0.56, 0.34),
     lamp1:   glowSprite('255,186,92', 0.58, 0.34),
     lamp2:   glowSprite('132,236,144', 0.54, 0.34),
@@ -1718,8 +1721,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       var rr = 0.15 + Math.random() * 0.85;
       spawnShards(cx + Math.cos(a) * treeH * 0.34 * rr,
                   cy - treeH * 0.18 + Math.sin(a) * treeH * 0.44 * rr,
-                  ['rgba(255,214,150,1)', 'rgba(150,230,190,1)',
-                   'rgba(255,255,255,1)', 'rgba(190,225,255,1)'][i % 4],
+                  ['rgba(146,196,255,1)', 'rgba(255,150,210,1)',
+                   'rgba(178,214,255,1)', 'rgba(255,188,228,1)'][i % 4],
                   5 + Math.floor(Math.random() * 4));
     }
     /* 礼物也跟着崩开一圈碎片 */
@@ -2673,8 +2676,14 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         ph: Math.random() * Math.PI * 2,
         sp: 0.7 + Math.random() * 1.6,
         drift: (Math.random() - 0.5) * 1.3,
-        spr: Math.random() < 0.44 ? SPR.spark
-             : (Math.random() < 0.62 ? SPR.snow : SPR.gold)
+        spr: (function () {
+          var rc = Math.random();
+          return rc < 0.30 ? SPR.ice1
+               : rc < 0.52 ? SPR.blue1
+               : rc < 0.72 ? SPR.pink0
+               : rc < 0.92 ? SPR.pink1
+               : SPR.ice0;
+        })()
       });
     }
   })();
@@ -2717,12 +2726,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ctx.globalCompositeOperation = 'lighter';
     var g = ctx.createRadialGradient(fsTmp.sx, fsTmp.sy, rr * 0.06,
                                      fsTmp.sx, fsTmp.sy, rr * 1.22);
-    g.addColorStop(0, 'rgba(150,190,230,0)');
-    g.addColorStop(0.30, 'rgba(150,185,220,' + (0.016 * a) + ')');
-    g.addColorStop(0.55, 'rgba(160,192,226,' + (0.030 * a) + ')');
-    g.addColorStop(0.78, 'rgba(186,214,246,' + (0.048 * a) + ')');
-    g.addColorStop(0.92, 'rgba(196,222,255,' + (0.040 * a) + ')');
-    g.addColorStop(1, 'rgba(150,185,220,0)');
+    g.addColorStop(0, 'rgba(160,170,240,0)');
+    g.addColorStop(0.30, 'rgba(150,175,240,' + (0.016 * a) + ')');
+    g.addColorStop(0.55, 'rgba(176,184,246,' + (0.030 * a) + ')');
+    g.addColorStop(0.78, 'rgba(206,198,250,' + (0.048 * a) + ')');
+    g.addColorStop(0.92, 'rgba(222,208,252,' + (0.040 * a) + ')');
+    g.addColorStop(1, 'rgba(168,178,238,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(fsTmp.sx, fsTmp.sy, rr * 1.22, 0, Math.PI * 2);
