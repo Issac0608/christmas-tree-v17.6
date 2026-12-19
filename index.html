@@ -510,11 +510,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     pink0:   glowSprite('255,132,200', 0.98, 0.28),
     pink1:   glowSprite('255,178,226', 0.94, 0.28),
     blue1:   glowSprite('112,170,255', 0.96, 0.27),
-    lamp0:   glowSprite('255,196,92', 0.58, 0.34),   /* 金 */
-    lamp1:   glowSprite('92,222,132', 0.54, 0.34),   /* 绿 */
-    lamp2:   glowSprite('196,28,46', 0.60, 0.34),    /* 深红 */
+    lamp0:   glowSprite('255,202,56', 0.58, 0.34),   /* 金黄 */
+    lamp1:   glowSprite('28,148,78', 0.58, 0.34),    /* 深绿 */
+    lamp2:   glowSprite('150,14,30', 0.64, 0.34),    /* 深红 */
     lamp3:   glowSprite('92,166,255', 0.56, 0.34),   /* 蓝 */
-    lamp4:   glowSprite('255,124,194', 0.56, 0.34),  /* 粉 */
     /* 礼物脚下那团软影：烘成一张图，省掉每件礼物每帧新建一个径向渐变 */
     shadow:  (function () {
       var c = document.createElement('canvas');
@@ -823,7 +822,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
 
   /* ================= 圣诞彩灯 ================= */
-  /* 挂在树冠上的小彩灯：金 / 绿 / 深红 / 蓝 / 粉五色循环，各自错拍呼吸。
+  /* 挂在树冠上的小彩灯：金黄 / 深绿 / 深红 / 蓝四色循环，各自错拍呼吸。
      数量和灯带一样跟着「出现」动画长出来，破碎时和灯带一起留在原地 */
   var LIGHT_KEY = 'aurora-noel-light-count';
   var lightCount = 26, lightUserSet = false;
@@ -838,8 +837,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   function buildLights() {
     treeLights = [];
-    var cols = [SPR.lamp0, SPR.lamp1, SPR.lamp2, SPR.lamp3, SPR.lamp4];
-    var colRGB = ['255,206,98', '112,226,142', '204,36,52', '118,184,255', '255,148,206'];
+    var cols = [SPR.lamp0, SPR.lamp1, SPR.lamp2, SPR.lamp3];
+    var colRGB = ['255,210,64', '34,156,84', '164,18,36', '118,184,255'];
     var n = Math.max(0, Math.round(lightCount));
     if (!n) return;
     /* 一圈一圈挂在枝梢上：行数随数量走，同一圈里的灯均匀铺开，行与行错开半格 */
@@ -859,8 +858,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         treeLights.push({
           kind: 'c',
           x: rad * Math.cos(th), y: t1 - 0.5 - 0.004, z: rad * Math.sin(th), h: t1,
-          spr: cols[(r + k) % 5],
-          col: colRGB[(r + k) % 5],
+          spr: cols[(r + k) % 4],
+          col: colRGB[(r + k) % 4],
           size: 0.0064 + Math.random() * 0.0034,
           phase: r * 0.7 + k * 1.1,
           spd: 2.0 + Math.random() * 1.6,
