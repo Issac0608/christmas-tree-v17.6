@@ -510,11 +510,11 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     pink0:   glowSprite('255,132,200', 0.98, 0.28),
     pink1:   glowSprite('255,178,226', 0.94, 0.28),
     blue1:   glowSprite('112,170,255', 0.96, 0.27),
-    lamp0:   glowSprite('255,86,74', 0.56, 0.34),
-    lamp1:   glowSprite('255,186,92', 0.58, 0.34),
-    lamp2:   glowSprite('132,236,144', 0.54, 0.34),
-    lamp3:   glowSprite('120,190,255', 0.54, 0.34),
-    lamp4:   glowSprite('220,140,255', 0.54, 0.34),
+    lamp0:   glowSprite('255,196,92', 0.58, 0.34),   /* 金 */
+    lamp1:   glowSprite('92,222,132', 0.54, 0.34),   /* 绿 */
+    lamp2:   glowSprite('196,28,46', 0.60, 0.34),    /* 深红 */
+    lamp3:   glowSprite('92,166,255', 0.56, 0.34),   /* 蓝 */
+    lamp4:   glowSprite('255,124,194', 0.56, 0.34),  /* 粉 */
     /* 礼物脚下那团软影：烘成一张图，省掉每件礼物每帧新建一个径向渐变 */
     shadow:  (function () {
       var c = document.createElement('canvas');
@@ -823,7 +823,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
 
   /* ================= 圣诞彩灯 ================= */
-  /* 挂在树冠上的小彩灯：红 / 琥珀 / 绿 / 蓝 / 紫五色循环，各自错拍呼吸。
+  /* 挂在树冠上的小彩灯：金 / 绿 / 深红 / 蓝 / 粉五色循环，各自错拍呼吸。
      数量和灯带一样跟着「出现」动画长出来，破碎时和灯带一起留在原地 */
   var LIGHT_KEY = 'aurora-noel-light-count';
   var lightCount = 26, lightUserSet = false;
@@ -839,7 +839,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   function buildLights() {
     treeLights = [];
     var cols = [SPR.lamp0, SPR.lamp1, SPR.lamp2, SPR.lamp3, SPR.lamp4];
-    var colRGB = ['255,120,104', '255,198,120', '176,244,220', '150,208,255', '228,240,255'];
+    var colRGB = ['255,206,98', '112,226,142', '204,36,52', '118,184,255', '255,148,206'];
     var n = Math.max(0, Math.round(lightCount));
     if (!n) return;
     /* 一圈一圈挂在枝梢上：行数随数量走，同一圈里的灯均匀铺开，行与行错开半格 */
