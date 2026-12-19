@@ -1736,7 +1736,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     shatter.target = next ? 1 : 0;
     if (next) {
       if (shatter.level < 0.06) shatter.t0 = performance.now();
+      pcRest.on = false;                       /* 半路又碎开：取消还没收完的复原动画 */
       fireBurst();
+    } else if (shatter.level > 0.12) {
+      /* 复原：浮空的照片走「圣诞树状态照片缩回礼物」那套动画，飞回树下原本礼物的位置 */
+      pcRest.on = true;
+      pcRest.t0 = performance.now();
     }
   }
 
@@ -2875,10 +2880,116 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     return clamp(0.0189 * treeH * g.persp * 4.4, 44, 126) * 0.80 * pcCardScale() * ls;
   }
 
+  /* ================= 破碎 → 复原：漂浮照片缩回礼物 =================
+     和圣诞树状态下「点开照片再关掉」用的是同一套节奏（closeToGift）：
+     ① 照片原地缩成一小张 → ② 礼物从照片中间包起来 → ③ 小礼物飞回树下原本礼物的位置。 */
+  var PC_REST_DUR = 897;                 /* 与 closeToGift 的 TOT（780×1.15）一致 */
+  var pcRest = { on: false, t0: 0 };
+  var pcGTmp = { sx: 0, sy: 0, rz: 0, p: 1 };
+
+  function drawPhotoCardsRestore(t) {
+    var rq = (window.__PRFIX !== undefined && window.__PRFIX !== null)
+           ? clamp(window.__PRFIX, 0, 1)
+           : clamp((performance.now() - pcRest.t0) / PC_REST_DUR, 0, 1);
+    var easeIO = function (x) { return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; };
+    var ease3 = function (x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+
+    /* ① 照片缩成一小张 */
+    var qa = Math.min(1, rq / 0.50);
+    var cardSc = 1 + (0.17 - 1) * easeIO(qa);
+    var cardRot = 0.10 * qa;
+    var cardOp = rq < 0.42 ? 1 : Math.max(0, 1 - (rq - 0.42) / 0.07);
+    /* ② 礼物从照片中间包起来 */
+    var qb = Math.max(0, (rq - 0.42) / 0.10);
+    if (qb > 1) qb = 1;
+    /* ③ 礼物飞回树下原本礼物的位置 */
+    var qc = Math.max(0, (rq - 0.58) / 0.42);
+    if (qc > 1) qc = 1;
+    var ec = ease3(qc);
+    var sprOp = 0;
+    if (rq >= 0.42) sprOp = Math.min(1, (rq - 0.42) / 0.07);
+    if (rq > 0.90) sprOp *= Math.max(0, 1 - (rq - 0.90) / 0.10);
+
+    var dbg = [];
+    for (var i = 0; i < photoGifts.length; i++) {
+      var g = photoGifts[i];
+      if (!photos[g.photoIdx]) continue;
+      var tex = cardTexture(g.photoIdx);
+      if (!tex) continue;
+
+      /* 复原开始那一刻：记下它在轨道上的位置 / 大小 / 歪角 / 明暗，从这里原地开始缩 */
+      if (!g.rsOn || g.rsT !== pcRest.t0) {
+        var orb0 = t * g.ringSpd + g.ringA0, rr0 = SPH_R * (g.pcRad || 1.26);
+        proj(Math.cos(orb0) * Math.cos(g.ringLat) * rr0,
+             SPH_CY + Math.sin(g.ringLat) * rr0,
+             Math.sin(orb0) * Math.cos(g.ringLat) * rr0, pcT);
+        g.rsX = pcT.sx; g.rsY = pcT.sy;
+        g.rsW = pcCardBaseW(g) * pcT.p;
+        g.rsTilt = 0.058 * Math.sin((g.ringA0 || 0) * 1.7 + 0.6);
+        g.rsDim = clamp(0.60 + 0.40 * (0.5 + pcT.rz / (SPH_R * 1.7)), 0.56, 1);
+        g.rsOn = true; g.rsT = pcRest.t0;
+      }
+
+      /* 树下原本礼物的位置：每帧现算（这 0.9 秒里树还在自转，不能用在破碎前记下的旧坐标） */
+      var spawn = clamp((sweepH() - g.hgt - 0.01) / 0.09, 0, 1);
+      var kk = easeOutCubic(spawn);
+      var gy0 = g.y * kk + Math.sin(t * 0.75 + g.bob) * g.bobAmp;
+      proj(g.x * kk, gy0, g.z * kk, pcGTmp);
+      var tx = pcGTmp.sx, ty = pcGTmp.sy;
+      /* 礼物在树下画出来有多宽：±s 的方盒投影后宽 2·s·treeH·p·(|cos rotY|+|sin rotY|) */
+      var ext = Math.abs(Math.cos(g.rotY)) + Math.abs(Math.sin(g.rotY));
+      var giftW = 2 * g.s * treeH * pcGTmp.p * ext;
+      var tgtSide = giftW * 1.5;          /* wrapSprite 里礼盒占 128/192，换算成整张雪碧图边长 */
+      if (tgtSide < 8) tgtSide = 8;
+
+      /* ① 缩小的照片 */
+      if (cardOp > 0.01) {
+        var cw2 = g.rsW * cardSc;
+        var ch2 = cw2 * (tex.height / tex.width);
+        ctx.save();
+        ctx.translate(g.rsX, g.rsY);
+        ctx.rotate(g.rsTilt + cardRot);
+        ctx.globalAlpha = cardOp * g.rsDim;
+        ctx.shadowColor = 'rgba(2,6,14,0.68)';
+        ctx.shadowBlur = Math.max(10, cw2 * 0.22);
+        ctx.shadowOffsetY = Math.max(4, cw2 * 0.080);
+        ctx.drawImage(tex, -cw2 / 2, -ch2 / 2, cw2, ch2);
+        ctx.restore();
+      }
+      /* ②③ 礼物包起来 → 飞回树下 */
+      var sideNow = 0;
+      if (sprOp > 0.001) {
+        var gw = g.rsW * (0.24 + 0.08 * easeIO(qb));
+        var gx = g.rsX + (tx - g.rsX) * ec;
+        var gy = g.rsY + (ty - g.rsY) * ec;
+        sideNow = gw + (tgtSide - gw) * ec;
+        var sprScale = Math.max(0.02, sideNow / 192) * (1 + 0.06 * Math.sin(qc * 3.1416));
+        var side = 192 * sprScale;
+        var spr = wrapSprite(g.col);
+        ctx.globalAlpha = sprOp * (g.rsDim + (1 - g.rsDim) * ec);
+        ctx.drawImage(spr, gx - side / 2, gy - side / 2, side, side);
+      }
+      g.cardSx = g.rsX + (tx - g.rsX) * ec;
+      g.cardSy = g.rsY + (ty - g.rsY) * ec;
+      g.hitR = 0;
+      if (dbg.length < 4) dbg.push([Math.round(g.rsX), Math.round(g.rsY), +g.rsW.toFixed(1),
+        Math.round(tx), Math.round(ty), +tgtSide.toFixed(1),
+        Math.round(g.cardSx), Math.round(g.cardSy), Math.round(sideNow)]);
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    if (window.__rsDBG !== undefined) window.__rsDBG = { rq: +rq.toFixed(3), cards: dbg };
+    if (rq >= 1) {
+      pcRest.on = false;
+      for (var j = 0; j < photoGifts.length; j++) { photoGifts[j].rsOn = false; photoGifts[j].rsT = -1; }
+    }
+  }
+
   function drawPhotoCards(t) {
     if (window.__ab && window.__ab.cards) return;
     var k = shatter.level;
     var opening = shatter.target > 0.5;
+    if (!opening && pcRest.on) { drawPhotoCardsRestore(t); return; }
     if (!opening && k < 0.10) return;
     /* fp: 0 = 还包在树下，1 = 已经飞到轨道上 */
     var fpMs = (window.__PCFIX !== undefined && window.__PCFIX !== null)
@@ -3146,7 +3257,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     /* 破碎时照片一律是"打开"状态；复原之后盒子再合上 */
     for (var pg2 = 0; pg2 < photoGifts.length; pg2++) {
       var pg = photoGifts[pg2];
-      if (shatter.level > 0.10) {
+      if (shatter.level > 0.10 || pcRest.on) {
         if (!pg.opened) { pg.opened = true; pg.openAnim = 0; }
       } else if (shatter.level < 0.05 && !photoOpen) {
         pg.opened = false; pg.openAnim = 0;
@@ -4971,6 +5082,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     shatter.on = false;
     shatter.target = 0;
     shatter.level = 0;
+    pcRest.on = false;
     shards.length = 0;
     shock.t = -1;
     for (var i = 0; i < allGifts.length; i++) {
