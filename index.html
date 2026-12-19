@@ -2839,10 +2839,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var PC_FLY_DUR = 1500;
   /* 电脑端破碎态的拍立得卡片比手机端大 50% */
   function pcCardScale() { return mobile ? 1 : 1.5; }
-  /* 横版照片（宽>高）：卡片宽度统一按竖版算，横版相纸又宽又矮会显得偏小，横版再放大 50% */
+  /* 横版照片（宽>高）：卡片宽度统一按竖版算，横版相纸又宽又矮会显得偏小，横版单独放大 20%（原 50% 再缩 20%） */
   function pcLandScale(idx) {
     var im = photoImgs[idx];
-    return (im && im.naturalWidth > im.naturalHeight) ? 1.5 : 1;
+    return (im && im.naturalWidth > im.naturalHeight) ? 1.2 : 1;
   }
 
   function drawPhotoCards(t) {
