@@ -2883,7 +2883,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   /* ================= 破碎 → 复原：漂浮照片缩回礼物 =================
      和圣诞树状态下「点开照片再关掉」用的是同一套节奏（closeToGift）：
      ① 照片原地缩成一小张 → ② 礼物从照片中间包起来 → ③ 小礼物飞回树下原本礼物的位置。 */
-  var PC_REST_DUR = 897;                 /* 与 closeToGift 的 TOT（780×1.15）一致 */
+  var PC_REST_DUR = 1346;                /* closeToGift 的 TOT（780×1.15=897ms）再放慢 50% */
+  var PC_REST_GS = 1.5;                  /* 复原时裹出来的礼物整体放大 50% */
   var pcRest = { on: false, t0: 0 };
   var pcGTmp = { sx: 0, sy: 0, rz: 0, p: 1 };
 
@@ -2939,7 +2940,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       /* 礼物在树下画出来有多宽：±s 的方盒投影后宽 2·s·treeH·p·(|cos rotY|+|sin rotY|) */
       var ext = Math.abs(Math.cos(g.rotY)) + Math.abs(Math.sin(g.rotY));
       var giftW = 2 * g.s * treeH * pcGTmp.p * ext;
-      var tgtSide = giftW * 1.5;          /* wrapSprite 里礼盒占 128/192，换算成整张雪碧图边长 */
+      var tgtSide = giftW * 1.5 * PC_REST_GS;   /* wrapSprite 里礼盒占 128/192，换算成整张雪碧图边长；再放大 50% */
       if (tgtSide < 8) tgtSide = 8;
 
       /* ① 缩小的照片 */
@@ -2959,7 +2960,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       /* ②③ 礼物包起来 → 飞回树下 */
       var sideNow = 0;
       if (sprOp > 0.001) {
-        var gw = g.rsW * (0.24 + 0.08 * easeIO(qb));
+        var gw = g.rsW * (0.24 + 0.08 * easeIO(qb)) * PC_REST_GS;
         var gx = g.rsX + (tx - g.rsX) * ec;
         var gy = g.rsY + (ty - g.rsY) * ec;
         sideNow = gw + (tgtSide - gw) * ec;
