@@ -984,39 +984,40 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (!n) return;
     /* 数量越多彩球略缩一点，保持疏密观感（26 颗不缩） */
     var sizeK = clamp(Math.pow(30 / Math.max(n, 1), 0.22), 0.72, 1.0);
-    /* 一圈一圈挂在枝梢上：行数随数量走，同一圈里的灯均匀铺开，行与行错开半格 */
-    var rows = clamp(Math.round(n / 9), 2, 16);
-    /* 上窄下宽分配：树尖那几圈周长小，少挂几颗，避免彩球在塔尖挤成一团 */
-    var wr = [], wsum = 0;
-    for (var ri = 0; ri < rows; ri++) {
-      var wv = 0.35 + (rows === 1 ? 0.5 : ri / (rows - 1)) * 0.95;
-      wr.push(wv); wsum += wv;
-    }
-    var idx = 0;
-    for (var r = 0; r < rows && idx < n; r++) {
-      var u = rows === 1 ? 0.5 : r / (rows - 1);
-      var t0 = 0.104 + u * 0.816;
-      var rowN = (r === rows - 1) ? (n - idx) : Math.round(n * wr[r] / wsum);
-      if (rowN < 1) rowN = 1;
-      if (idx + rowN > n) rowN = n - idx;
-      var ph = r * 0.83 + 0.4;
-      for (var k = 0; k < rowN; k++) {
-        var th = ph + k * (Math.PI * 2 / rowN) + (Math.random() - 0.5) * 0.09;
-        var t1 = clamp(t0 + (Math.random() - 0.5) * 0.034, 0.05, 0.94);
-        var rad = radiusAt(t1) * (0.94 + Math.random() * 0.07);
-        treeLights.push({
-          kind: 'c',
-          x: rad * Math.cos(th), y: t1 - 0.5 - 0.004, z: rad * Math.sin(th), h: t1,
-          spr: cols[(r + k) % 4],
-          halo: halos[(r + k) % 4],
-          col: colRGB[(r + k) % 4],
-          size: (0.0064 + Math.random() * 0.0034) * sizeK,
-          phase: r * 0.7 + k * 1.1,
-          spd: 2.0 + Math.random() * 1.6,
-          reveal: 1, rz: 0, sx: 0, sy: 0, persp: 1
-        });
-        idx++;
+    /* 不规则散布：高度、方位全部随机，不再按行/圈排列；
+       高度按锥面面积加权（下密上疏），球与球之间留一个最小间距（挤了就重摇，最多 30 次） */
+    var pts = [];
+    var tMin = 0.10, tMax = 0.935;
+    var sLo = 1 - tMax, sHi = 1 - tMin;
+    var minD = 0.46 * Math.sqrt(1.25 / n);
+    for (var i = 0; i < n; i++) {
+      var t1 = 0.5, px = 0, py = 0, pz = 0;
+      for (var att = 0; att < 30; att++) {
+        var u = Math.random();
+        var sgm = Math.sqrt(sLo * sLo + u * (sHi * sHi - sLo * sLo));
+        t1 = clamp(1 - sgm, tMin, tMax);
+        var th = Math.random() * Math.PI * 2;
+        var rad = radiusAt(t1) * (0.88 + Math.random() * 0.20);
+        px = rad * Math.cos(th); py = t1 - 0.5; pz = rad * Math.sin(th);
+        var ok = true;
+        for (var j = 0; j < pts.length; j++) {
+          var dx = px - pts[j].x, dy = py - pts[j].y, dz = pz - pts[j].z;
+          if (dx * dx + dy * dy + dz * dz < minD * minD) { ok = false; break; }
+        }
+        if (ok || att === 29) break;
       }
+      pts.push({ x: px, y: py, z: pz });
+      treeLights.push({
+        kind: 'c',
+        x: px, y: py - 0.004, z: pz, h: t1,
+        spr: cols[i % 4],
+        halo: halos[i % 4],
+        col: colRGB[i % 4],
+        size: (0.0064 + Math.random() * 0.0034) * sizeK,
+        phase: Math.random() * 6.283,
+        spd: 2.0 + Math.random() * 1.6,
+        reveal: 1, rz: 0, sx: 0, sy: 0, persp: 1
+      });
     }
   }
   /* ================= 礼物 ================= */
