@@ -3691,7 +3691,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     drawSky(time);
     drawAurora(time);
     drawBgLayer();
-    drawGroundDust(time, shatter.level);
+    /* 按要求取消地面雪花/雪屑（drawGroundDust 不再调用） */
 
     ctx.globalCompositeOperation = 'lighter';
     drawSnow(true);
