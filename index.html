@@ -643,8 +643,6 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ice2:    glowSprite('255,252,242', 1.00, 0.22),
     ice3:    glowSprite('132,236,222', 0.92, 0.28),
     spark:   glowSprite('255,214,150', 1.0, 0.30),
-    pink0:   glowSprite('255,132,200', 0.98, 0.28),
-    pink1:   glowSprite('255,178,226', 0.94, 0.28),
     blue1:   glowSprite('112,170,255', 0.96, 0.27),
     lamp0:   bellSprite('230,176,52'),   /* 金黄 */
     lamp1:   bellSprite('24,104,58'),    /* 深绿 */
@@ -1875,8 +1873,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       var rr = 0.15 + Math.random() * 0.85;
       spawnShards(cx + Math.cos(a) * treeH * 0.34 * rr,
                   cy - treeH * 0.18 + Math.sin(a) * treeH * 0.44 * rr,
-                  ['rgba(146,196,255,1)', 'rgba(255,150,210,1)',
-                   'rgba(178,214,255,1)', 'rgba(255,188,228,1)'][i % 4],
+                  ['rgba(146,196,255,1)', 'rgba(120,178,255,1)',
+                   'rgba(178,214,255,1)', 'rgba(214,232,255,1)'][i % 4],
                   5 + Math.floor(Math.random() * 4));
     }
     /* 礼物也跟着崩开一圈碎片 */
@@ -3125,11 +3123,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         drift: (Math.random() - 0.5) * 1.3,
         spr: (function () {
           var rc = Math.random();
-          return rc < 0.30 ? SPR.ice1
-               : rc < 0.52 ? SPR.blue1
-               : rc < 0.72 ? SPR.pink0
-               : rc < 0.92 ? SPR.pink1
-               : SPR.ice0;
+          return rc < 0.34 ? SPR.ice1
+               : rc < 0.62 ? SPR.blue1
+               : rc < 0.86 ? SPR.ice0
+               : SPR.ice2;
         })()
       });
     }
@@ -3173,12 +3170,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ctx.globalCompositeOperation = 'lighter';
     var g = ctx.createRadialGradient(fsTmp.sx, fsTmp.sy, rr * 0.06,
                                      fsTmp.sx, fsTmp.sy, rr * 1.22);
-    g.addColorStop(0, 'rgba(160,170,240,0)');
-    g.addColorStop(0.30, 'rgba(150,175,240,' + (0.016 * a) + ')');
-    g.addColorStop(0.55, 'rgba(176,184,246,' + (0.030 * a) + ')');
-    g.addColorStop(0.78, 'rgba(206,198,250,' + (0.048 * a) + ')');
-    g.addColorStop(0.92, 'rgba(222,208,252,' + (0.040 * a) + ')');
-    g.addColorStop(1, 'rgba(168,178,238,0)');
+    g.addColorStop(0, 'rgba(150,175,240,0)');
+    g.addColorStop(0.30, 'rgba(120,160,240,' + (0.016 * a) + ')');
+    g.addColorStop(0.55, 'rgba(140,180,246,' + (0.030 * a) + ')');
+    g.addColorStop(0.78, 'rgba(168,200,250,' + (0.048 * a) + ')');
+    g.addColorStop(0.92, 'rgba(190,214,252,' + (0.040 * a) + ')');
+    g.addColorStop(1, 'rgba(140,175,238,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(fsTmp.sx, fsTmp.sy, rr * 1.22, 0, Math.PI * 2);
