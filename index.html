@@ -3839,7 +3839,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       var yawSens = mobile ? 0.0150 : 0.0070;
       var pitchSens = mobile ? 0.0060 : 0.0032;
       targetYaw += dx * yawSens;
-      targetPitch = clamp(targetPitch + dy * pitchSens, -0.30, 0.34);
+      targetPitch = clamp(targetPitch + dy * pitchSens, -0.30, 1.5708);  /* 往上最多可转到 90°（俯视） */
 
       /* 记录角速度，松手后用它做惯性减速 */
       var nowMs = performance.now();
