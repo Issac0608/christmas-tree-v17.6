@@ -1324,18 +1324,27 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   function buildMountains() {
     mts = [];
     var layers = [
-      { base: 0.560, amp: 0.285, freq: 2.0, seed: 0.34, c1: '#22405f', c2: '#0d1828', snow: 0.14, rim: 0.10 },
-      { base: 0.664, amp: 0.195, freq: 3.2, seed: 0.71, c1: '#1a2e48', c2: '#080f1c', snow: 0.08, rim: 0.07 },
-      { base: 0.772, amp: 0.104, freq: 5.4, seed: 0.17, c1: '#0a1322', c2: '#03060c', snow: 0, rim: 0.04 }
+      { base: 0.560, amp: 0.300, freq: 2.0, seed: 0.34,
+        rockLit: [74, 108, 156], rockShade: [20, 38, 66],
+        snowLit: [224, 240, 255], snowShade: [136, 174, 226],
+        snowAmt: 0.60, snowA: 0.94, rim: 0.36, mist: 0.16 },
+      { base: 0.664, amp: 0.215, freq: 3.1, seed: 0.71,
+        rockLit: [50, 80, 122], rockShade: [11, 23, 42],
+        snowLit: [208, 230, 255], snowShade: [106, 148, 206],
+        snowAmt: 0.58, snowA: 0.90, rim: 0.28, mist: 0.13 },
+      { base: 0.772, amp: 0.118, freq: 5.1, seed: 0.17,
+        rockLit: [26, 44, 70], rockShade: [4, 8, 15],
+        snowLit: [170, 202, 242], snowShade: [64, 96, 142],
+        snowAmt: 0.44, snowA: 0.72, rim: 0.15, mist: 0.09 }
     ];
     for (var i = 0; i < layers.length; i++) {
       var L = layers[i];
-      var n = Math.max(64, Math.round(W / 11));
+      var n = Math.max(92, Math.round(W / 7));
       var pts = [], topY = H;
       for (var k = 0; k <= n; k++) {
         var u = k / n;
-        var h1 = Math.pow(tri(u * L.freq + L.seed), 1.55);
-        var h2 = Math.pow(tri(u * L.freq * 2.7 + L.seed * 2.1), 1.7);
+        var h1 = Math.pow(tri(u * L.freq + L.seed), 1.5);
+        var h2 = Math.pow(tri(u * L.freq * 2.7 + L.seed * 2.1), 1.75);
         var h3 = tri(u * L.freq * 6.2 + L.seed * 3.7);
         var valley = 0.52 + 0.48 * Math.abs((u - 0.5) * 2);
         var hgt = L.amp * H * (0.56 * h1 + 0.28 * h2 + 0.16 * h3) * valley;
@@ -1343,21 +1352,35 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         if (y < topY) topY = y;
         pts.push({ x: u * W, y: y });
       }
-      var caps = [];
-      if (L.snow > 0) {
-        for (var pi = 1; pi < n; pi++) {
-          var p0 = pts[pi];
-          if (p0.y <= pts[pi - 1].y && p0.y < pts[pi + 1].y &&
-              (L.base * H - p0.y) > L.amp * H * 0.42) {
-            caps.push({
-              x: p0.x, y: p0.y,
-              w: W * (0.026 + Math.random() * 0.040),
-              h: H * (0.030 + Math.random() * 0.040)
-            });
-          }
+      /* 每个脊线点的坡向受光（左上主光：朝左的坡亮，朝右的坡暗） */
+      var bright = [];
+      for (var s0 = 0; s0 <= n; s0++) {
+        var a0 = pts[Math.max(0, s0 - 3)], b0 = pts[Math.min(n, s0 + 3)];
+        var sl = (b0.y - a0.y) / Math.max(1, b0.x - a0.x);
+        bright.push(clamp(0.5 - 0.30 * sl, 0.06, 0.95));
+      }
+      /* 受光系数做两遍平滑，去掉细柱状的条纹，只留下大坡面的明暗 */
+      for (var sm = 0; sm < 2; sm++) {
+        var bs = bright.slice();
+        for (var s2 = 1; s2 < n; s2++) {
+          bright[s2] = (bs[s2 - 1] + bs[s2] * 2 + bs[s2 + 1]) * 0.25;
         }
       }
-      mts.push({ pts: pts, base: L.base, c1: L.c1, c2: L.c2, snow: L.snow, rim: L.rim, topY: topY, caps: caps });
+      /* 雪线：一条带锯齿起伏的线，山脊高于它的部分盖雪 */
+      var ySnowBase = topY + (L.base * H - topY) * (1 - L.snowAmt);
+      var ySnow = [];
+      for (var s1 = 0; s1 <= n; s1++) {
+        var ux = pts[s1].x / W;
+        var jg = (tri(ux * 21.0 + L.seed * 5.3) - 0.5) * H * 0.036
+               + (tri(ux * 43.0 + L.seed * 9.1) - 0.5) * H * 0.010;
+        ySnow.push(ySnowBase + jg);
+      }
+      mts.push({
+        pts: pts, bright: bright, ySnow: ySnow, base: L.base,
+        rockLit: L.rockLit, rockShade: L.rockShade,
+        snowLit: L.snowLit, snowShade: L.snowShade,
+        snowA: L.snowA, rim: L.rim, mist: L.mist, topY: topY
+      });
     }
   }
 
@@ -1579,74 +1602,86 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     for (var i = 0; i < mts.length; i++) {
       var m = mts[i];
       var pts = m.pts, last = pts.length - 1;
+      var baseY = m.base * H + H * 0.36;
 
-      var grd = ctx.createLinearGradient(0, m.topY, 0, m.base * H + H * 0.16);
-      grd.addColorStop(0, m.c1);
-      grd.addColorStop(0.55, m.c2);
-      grd.addColorStop(1, m.c2);
-      ctx.fillStyle = grd;
+      /* 先铺一层暗体色，避免折面之间露缝 */
+      ctx.fillStyle = 'rgb(' + m.rockShade[0] + ',' + m.rockShade[1] + ',' + m.rockShade[2] + ')';
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
-      for (var k = 1; k <= last; k++) ctx.lineTo(pts[k].x, pts[k].y);
-      ctx.lineTo(W, H); ctx.lineTo(0, H);
+      for (var k0 = 1; k0 <= last; k0++) ctx.lineTo(pts[k0].x, pts[k0].y);
+      ctx.lineTo(W, baseY); ctx.lineTo(0, baseY);
       ctx.closePath();
       ctx.fill();
 
-      /* 雪线：沿峰顶向下渐隐的冷白，被山体裁掉后只在峰顶露出 */
-      if (m.snow > 0) {
-        ctx.save();
+      /* 逐段折面：岩体按坡向明暗上色，雪线以上再盖一层随坡向明暗的积雪 */
+      for (var k = 0; k < last; k++) {
+        var p0 = pts[k], p1 = pts[k + 1];
+        var bb = (m.bright[k] + m.bright[k + 1]) * 0.5;
+        var rr = Math.round(m.rockShade[0] + (m.rockLit[0] - m.rockShade[0]) * bb);
+        var rg = Math.round(m.rockShade[1] + (m.rockLit[1] - m.rockShade[1]) * bb);
+        var rb = Math.round(m.rockShade[2] + (m.rockLit[2] - m.rockShade[2]) * bb);
+        ctx.fillStyle = 'rgb(' + rr + ',' + rg + ',' + rb + ')';
         ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (var k2 = 1; k2 <= last; k2++) ctx.lineTo(pts[k2].x, pts[k2].y);
-        ctx.lineTo(W, H); ctx.lineTo(0, H);
+        ctx.moveTo(p0.x - 0.6, p0.y);
+        ctx.lineTo(p1.x + 0.6, p1.y);
+        ctx.lineTo(p1.x + 0.6, baseY);
+        ctx.lineTo(p0.x - 0.6, baseY);
         ctx.closePath();
-        ctx.clip();
-        var sh = H * 0.10;
-        var sg = ctx.createLinearGradient(0, m.topY, 0, m.topY + sh);
-        sg.addColorStop(0, 'rgba(198,222,255,' + m.snow + ')');
-        sg.addColorStop(0.35, 'rgba(170,205,250,' + (m.snow * 0.35) + ')');
-        sg.addColorStop(1, 'rgba(170,205,250,0)');
-        ctx.fillStyle = sg;
-        ctx.fillRect(0, m.topY - 2, W, sh + 2);
-        ctx.restore();
-      }
+        ctx.fill();
 
-      /* 峰顶积雪：只在局部最高点上加一小块雪帽 */
-      if (m.snow > 0) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (var k4 = 1; k4 <= last; k4++) ctx.lineTo(pts[k4].x, pts[k4].y);
-        ctx.lineTo(W, H); ctx.lineTo(0, H);
-        ctx.closePath();
-        ctx.clip();
-        for (var c0 = 0; c0 < m.caps.length; c0++) {
-          var cap = m.caps[c0];
-          var cg = ctx.createLinearGradient(0, cap.y, 0, cap.y + cap.h);
-          cg.addColorStop(0, 'rgba(226,240,255,' + (0.20 + m.snow * 0.9) + ')');
-          cg.addColorStop(0.62, 'rgba(198,224,255,' + (0.06 + m.snow * 0.30) + ')');
-          cg.addColorStop(1, 'rgba(198,224,255,0)');
-          ctx.fillStyle = cg;
+        var ys0 = m.ySnow[k], ys1 = m.ySnow[k + 1];
+        if (p0.y < ys0 || p1.y < ys1) {
+          var s0y = Math.max(p0.y, ys0), s1y = Math.max(p1.y, ys1);
+          var sb = 0.08 + bb * 0.92;
+          var sr = Math.round(m.snowShade[0] + (m.snowLit[0] - m.snowShade[0]) * sb);
+          var sg = Math.round(m.snowShade[1] + (m.snowLit[1] - m.snowShade[1]) * sb);
+          var sbl = Math.round(m.snowShade[2] + (m.snowLit[2] - m.snowShade[2]) * sb);
+          var sa = m.snowA * (0.42 + 0.58 * bb);
+          ctx.fillStyle = 'rgba(' + sr + ',' + sg + ',' + sbl + ',' + sa.toFixed(3) + ')';
           ctx.beginPath();
-          ctx.moveTo(cap.x, cap.y - 1);
-          ctx.lineTo(cap.x + cap.w, cap.y + cap.h);
-          ctx.lineTo(cap.x + cap.w * 0.34, cap.y + cap.h * 0.72);
-          ctx.lineTo(cap.x, cap.y + cap.h * 0.9);
-          ctx.lineTo(cap.x - cap.w * 0.30, cap.y + cap.h * 0.70);
-          ctx.lineTo(cap.x - cap.w, cap.y + cap.h);
+          ctx.moveTo(p0.x - 0.6, p0.y);
+          ctx.lineTo(p1.x + 0.6, p1.y);
+          ctx.lineTo(p1.x + 0.6, s1y);
+          ctx.lineTo(p0.x - 0.6, s0y);
           ctx.closePath();
           ctx.fill();
         }
-        ctx.restore();
       }
 
+      /* 山脚压暗：整体叠一层向下变深的阴影，和地面接起来 */
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (var k2 = 1; k2 <= last; k2++) ctx.lineTo(pts[k2].x, pts[k2].y);
+      ctx.lineTo(W, baseY); ctx.lineTo(0, baseY);
+      ctx.closePath();
+      ctx.clip();
+      var dg = ctx.createLinearGradient(0, m.topY, 0, m.base * H + H * 0.06);
+      dg.addColorStop(0, 'rgba(5,9,18,0)');
+      dg.addColorStop(0.50, 'rgba(5,9,18,0.30)');
+      dg.addColorStop(1, 'rgba(5,9,18,0.80)');
+      ctx.fillStyle = dg;
+      ctx.fillRect(0, m.topY - 2, W, baseY - m.topY + 4);
+      ctx.restore();
+
+      /* 山脊轮廓光：月光勾边，让山脊线从夜空里亮出来 */
+      ctx.save();
+      ctx.strokeStyle = 'rgba(206,229,255,' + m.rim + ')';
+      ctx.lineWidth = 1.15;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (var k3 = 1; k3 <= last; k3++) ctx.lineTo(pts[k3].x, pts[k3].y);
+      ctx.stroke();
+      ctx.restore();
+
       /* 山脚雾气，制造层间纵深 */
-      var mg = ctx.createLinearGradient(0, m.base * H - H * 0.09, 0, m.base * H + H * 0.11);
+      var mg = ctx.createLinearGradient(0, m.base * H - H * 0.10, 0, m.base * H + H * 0.10);
       mg.addColorStop(0, 'rgba(140,180,245,0)');
-      mg.addColorStop(0.40, 'rgba(140,180,245,0.13)');
+      mg.addColorStop(0.45, 'rgba(140,180,245,' + m.mist + ')');
       mg.addColorStop(1, 'rgba(140,180,245,0)');
       ctx.fillStyle = mg;
-      ctx.fillRect(0, m.base * H - H * 0.09, W, H * 0.22);
+      ctx.fillRect(0, m.base * H - H * 0.10, W, H * 0.20);
     }
   }
 
