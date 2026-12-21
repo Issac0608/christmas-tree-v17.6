@@ -1013,7 +1013,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         spr: cols[i % 4],
         halo: halos[i % 4],
         col: colRGB[i % 4],
-        size: (0.0064 + Math.random() * 0.0034) * sizeK,
+        /* 大小不一：小珠居多、偶有几颗大的，直径差距约 2.4 倍 */
+        size: (0.0054 + Math.pow(Math.random(), 1.5) * 0.0082) * sizeK,
         phase: Math.random() * 6.283,
         spd: 2.0 + Math.random() * 1.6,
         reveal: 1, rz: 0, sx: 0, sy: 0, persp: 1
