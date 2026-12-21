@@ -1323,56 +1323,78 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var mts = [];
   function buildMountains() {
     mts = [];
+    /* 只留两层山，每层 2~3 座主峰：
+       山脊用余弦钟形曲线叠出来（峰顶到山谷两端斜率平滑归零），再用不对称的左右坡宽做出
+       自然的长坡/陡坡，整体是舒展的流线型山脊，不再是密密的锯齿三角。 */
     var layers = [
-      { base: 0.560, amp: 0.300, freq: 2.0, seed: 0.34,
-        rockLit: [74, 108, 156], rockShade: [20, 38, 66],
-        snowLit: [224, 240, 255], snowShade: [136, 174, 226],
-        snowAmt: 0.60, snowA: 0.94, rim: 0.36, mist: 0.16 },
-      { base: 0.664, amp: 0.215, freq: 3.1, seed: 0.71,
-        rockLit: [50, 80, 122], rockShade: [11, 23, 42],
-        snowLit: [208, 230, 255], snowShade: [106, 148, 206],
-        snowAmt: 0.58, snowA: 0.90, rim: 0.28, mist: 0.13 },
-      { base: 0.772, amp: 0.118, freq: 5.1, seed: 0.17,
-        rockLit: [26, 44, 70], rockShade: [4, 8, 15],
-        snowLit: [170, 202, 242], snowShade: [64, 96, 142],
-        snowAmt: 0.44, snowA: 0.72, rim: 0.15, mist: 0.09 }
+      { base: 0.628, amp: 0.300, sharp: 1.85, seed: 0.34, und: 0.05,
+        peaks: [
+          { c: 0.085, h: 0.90, wl: 0.20, wr: 0.17 },
+          { c: 0.140, h: 0.30, wl: 0.07, wr: 0.06 },
+          { c: 0.445, h: 0.58, wl: 0.20, wr: 0.23 },
+          { c: 0.398, h: 0.22, wl: 0.06, wr: 0.07 },
+          { c: 0.885, h: 1.00, wl: 0.215, wr: 0.17 },
+          { c: 0.835, h: 0.34, wl: 0.07, wr: 0.06 }
+        ],
+        rockLit: [74, 110, 160], rockShade: [18, 34, 62],
+        snowLit: [228, 242, 255], snowShade: [140, 178, 230],
+        snowAmt: 0.55, snowA: 0.95, rim: 0.32, mist: 0.17 },
+      { base: 0.784, amp: 0.135, sharp: 1.55, seed: 0.71, und: 0.05,
+        peaks: [
+          { c: 0.20, h: 0.95, wl: 0.26, wr: 0.21 },
+          { c: 0.258, h: 0.30, wl: 0.07, wr: 0.06 },
+          { c: 0.80, h: 0.84, wl: 0.23, wr: 0.27 },
+          { c: 0.742, h: 0.26, wl: 0.06, wr: 0.07 }
+        ],
+        rockLit: [36, 60, 96], rockShade: [6, 11, 22],
+        snowLit: [190, 218, 250], snowShade: [84, 118, 168],
+        snowAmt: 0.50, snowA: 0.86, rim: 0.17, mist: 0.13 }
     ];
     for (var i = 0; i < layers.length; i++) {
       var L = layers[i];
-      var n = Math.max(92, Math.round(W / 7));
+      var n = Math.max(120, Math.round(W / 6));
       var pts = [], topY = H;
       for (var k = 0; k <= n; k++) {
         var u = k / n;
-        var h1 = Math.pow(tri(u * L.freq + L.seed), 1.5);
-        var h2 = Math.pow(tri(u * L.freq * 2.7 + L.seed * 2.1), 1.75);
-        var h3 = tri(u * L.freq * 6.2 + L.seed * 3.7);
-        var valley = 0.52 + 0.48 * Math.abs((u - 0.5) * 2);
-        var hgt = L.amp * H * (0.56 * h1 + 0.28 * h2 + 0.16 * h3) * valley;
-        var y = Math.max(H * 0.035, L.base * H - hgt);
+        /* 多峰平滑融合：1 - Π(1 - 单峰)，交界处没有折角 */
+        var hgt = 0;
+        var rest = 1;
+        for (var pi = 0; pi < L.peaks.length; pi++) {
+          var p = L.peaks[pi];
+          var dd = u - p.c;
+          var w = dd < 0 ? p.wl : p.wr;
+          var ad = Math.abs(dd) / w;
+          var b = ad >= 1 ? 0 : Math.pow(0.5 + 0.5 * Math.cos(Math.PI * ad), L.sharp);
+          rest *= (1 - p.h * b);
+        }
+        hgt = 1 - rest;
+        /* 山腰一点点低频起伏，免得每一坡都太“标准” */
+        hgt *= 1 + L.und * Math.sin(u * 9.0 + L.seed * 11.0) * clamp(hgt * 2.5, 0, 1);
+        var ridgeH = L.amp * H * hgt;
+        var y = Math.max(H * 0.04, L.base * H - ridgeH);
         if (y < topY) topY = y;
         pts.push({ x: u * W, y: y });
       }
       /* 每个脊线点的坡向受光（左上主光：朝左的坡亮，朝右的坡暗） */
       var bright = [];
       for (var s0 = 0; s0 <= n; s0++) {
-        var a0 = pts[Math.max(0, s0 - 3)], b0 = pts[Math.min(n, s0 + 3)];
+        var a0 = pts[Math.max(0, s0 - 4)], b0 = pts[Math.min(n, s0 + 4)];
         var sl = (b0.y - a0.y) / Math.max(1, b0.x - a0.x);
-        bright.push(clamp(0.5 - 0.30 * sl, 0.06, 0.95));
+        bright.push(clamp(0.5 - 0.36 * sl, 0.06, 0.95));
       }
-      /* 受光系数做两遍平滑，去掉细柱状的条纹，只留下大坡面的明暗 */
       for (var sm = 0; sm < 2; sm++) {
         var bs = bright.slice();
         for (var s2 = 1; s2 < n; s2++) {
           bright[s2] = (bs[s2 - 1] + bs[s2] * 2 + bs[s2 + 1]) * 0.25;
         }
       }
-      /* 雪线：一条带锯齿起伏的线，山脊高于它的部分盖雪 */
+      /* 雪线：缓缓起伏的一条线，山脊高于它的部分盖雪 */
       var ySnowBase = topY + (L.base * H - topY) * (1 - L.snowAmt);
       var ySnow = [];
       for (var s1 = 0; s1 <= n; s1++) {
         var ux = pts[s1].x / W;
-        var jg = (tri(ux * 21.0 + L.seed * 5.3) - 0.5) * H * 0.036
-               + (tri(ux * 43.0 + L.seed * 9.1) - 0.5) * H * 0.010;
+        var jg = (tri(ux * 7.0 + L.seed * 5.3) - 0.5) * H * 0.034
+               + (tri(ux * 15.0 + L.seed * 9.1) - 0.5) * H * 0.010;
         ySnow.push(ySnowBase + jg);
       }
       mts.push({
