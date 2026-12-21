@@ -2913,51 +2913,71 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     put(0, 0, HZ + CROWN, stF);
     put(0, 0, -HZ, stK);
 
-    /* ---- 星顶强光晕（画在星身后面）：大范围柔光 + 紧贴星身的亮核 + 横向镜头光斑 ---- */
+    /* ---- 星顶光晕（画在星身后面）----
+       半径改用世界坐标三轴投影长度的最大值，不随星身被视角压扁而缩小：
+       俯视 / 侧看 / 竖看时星身投影再扁，光晕半径也保持稳定，始终可见。 */
     var scx = (stF.sx + stK.sx) * 0.5, scy = (stF.sy + stK.sy) * 0.5;
-    var stR = Math.sqrt((stP[0].sx - stF.sx) * (stP[0].sx - stF.sx) +
-                        (stP[0].sy - stF.sy) * (stP[0].sy - stF.sy)) || 1;
+    var sC0 = proj(0, SY, 0, {});
+    var sC1 = proj(RS, SY, 0, {});
+    var sC2 = proj(0, SY + RS, 0, {});
+    var sC3 = proj(0, SY, RS, {});
+    var stR = Math.max(
+      Math.sqrt((sC1.sx - sC0.sx) * (sC1.sx - sC0.sx) + (sC1.sy - sC0.sy) * (sC1.sy - sC0.sy)),
+      Math.sqrt((sC2.sx - sC0.sx) * (sC2.sx - sC0.sx) + (sC2.sy - sC0.sy) * (sC2.sy - sC0.sy)),
+      Math.sqrt((sC3.sx - sC0.sx) * (sC3.sx - sC0.sx) + (sC3.sy - sC0.sy) * (sC3.sy - sC0.sy))
+    ) || 1;
+
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     var hb = app * (0.74 + 0.26 * blink);
-    var hg = ctx.createRadialGradient(scx, scy, 0, scx, scy, stR * 4.8);
-    hg.addColorStop(0, 'rgba(255,246,224,' + (0.66 * hb).toFixed(3) + ')');
-    hg.addColorStop(0.16, 'rgba(236,240,255,' + (0.46 * hb).toFixed(3) + ')');
-    hg.addColorStop(0.42, 'rgba(150,200,255,' + (0.24 * hb).toFixed(3) + ')');
+
+    /* 大范围柔光（亮度已整体调低） */
+    var hg = ctx.createRadialGradient(scx, scy, 0, scx, scy, stR * 4.6);
+    hg.addColorStop(0, 'rgba(255,246,224,' + (0.34 * hb).toFixed(3) + ')');
+    hg.addColorStop(0.18, 'rgba(236,240,255,' + (0.22 * hb).toFixed(3) + ')');
+    hg.addColorStop(0.46, 'rgba(150,200,255,' + (0.10 * hb).toFixed(3) + ')');
     hg.addColorStop(1, 'rgba(110,160,255,0)');
     ctx.fillStyle = hg;
-    ctx.beginPath(); ctx.arc(scx, scy, stR * 4.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(scx, scy, stR * 4.6, 0, Math.PI * 2); ctx.fill();
 
-    var hg2 = ctx.createRadialGradient(scx, scy, 0, scx, scy, stR * 2.0);
-    hg2.addColorStop(0, 'rgba(255,252,240,' + (0.82 * hb).toFixed(3) + ')');
-    hg2.addColorStop(0.45, 'rgba(210,230,255,' + (0.42 * hb).toFixed(3) + ')');
+    /* 紧贴星身的亮核光晕 */
+    var hg2 = ctx.createRadialGradient(scx, scy, 0, scx, scy, stR * 1.95);
+    hg2.addColorStop(0, 'rgba(255,252,240,' + (0.40 * hb).toFixed(3) + ')');
+    hg2.addColorStop(0.45, 'rgba(210,230,255,' + (0.20 * hb).toFixed(3) + ')');
     hg2.addColorStop(1, 'rgba(150,195,255,0)');
     ctx.fillStyle = hg2;
-    ctx.beginPath(); ctx.arc(scx, scy, stR * 2.0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(scx, scy, stR * 1.95, 0, Math.PI * 2); ctx.fill();
 
-    /* 横向拉长的镜头光斑（扁椭圆） */
-    ctx.save();
-    ctx.translate(scx, scy);
-    ctx.scale(1, 0.085);
-    var hg3 = ctx.createRadialGradient(0, 0, 0, 0, 0, stR * 6.2);
-    hg3.addColorStop(0, 'rgba(255,250,236,' + (0.74 * hb).toFixed(3) + ')');
-    hg3.addColorStop(0.35, 'rgba(190,220,255,' + (0.32 * hb).toFixed(3) + ')');
-    hg3.addColorStop(1, 'rgba(140,190,255,0)');
-    ctx.fillStyle = hg3;
-    ctx.beginPath(); ctx.arc(0, 0, stR * 6.2, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-
-    /* 竖向一道细星芒（比横向窄得多，像强光折射） */
-    ctx.save();
-    ctx.translate(scx, scy);
-    ctx.scale(0.055, 1);
-    var hg4 = ctx.createRadialGradient(0, 0, 0, 0, 0, stR * 5.4);
-    hg4.addColorStop(0, 'rgba(255,252,242,' + (0.66 * hb).toFixed(3) + ')');
-    hg4.addColorStop(0.4, 'rgba(200,226,255,' + (0.24 * hb).toFixed(3) + ')');
-    hg4.addColorStop(1, 'rgba(150,195,255,0)');
-    ctx.fillStyle = hg4;
-    ctx.beginPath(); ctx.arc(0, 0, stR * 5.4, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    /* 八向光线：左右两道为主光线（最长最亮），其余六个方位（上、下、四个斜向）
+       都有光线，长度各不相同、均短于主光线；半椭圆渐变沿各自方向淡出 */
+    var addRay = function (ang, lenR, thickR, alpha) {
+      ctx.save();
+      ctx.translate(scx, scy);
+      ctx.rotate(ang);
+      ctx.scale(1, thickR);
+      var rr = stR * lenR;
+      var rg = ctx.createRadialGradient(0, 0, 0, 0, 0, rr);
+      rg.addColorStop(0, 'rgba(255,250,236,' + (alpha * hb).toFixed(3) + ')');
+      rg.addColorStop(0.34, 'rgba(214,232,255,' + (alpha * 0.42 * hb).toFixed(3) + ')');
+      rg.addColorStop(1, 'rgba(150,195,255,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(0, 0, rr, -Math.PI / 2, Math.PI / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+    var wob = 0.05 * Math.sin(t * 0.9);
+    /* 主光线：正右 / 正左 */
+    addRay(0, 6.3, 0.046, 0.50);
+    addRay(Math.PI, 5.9 + wob, 0.046, 0.48);
+    /* 其余六个方位：均短于主光线，长短不一 */
+    addRay(-Math.PI / 2, 3.8 + wob, 0.048, 0.42);        /* 上 */
+    addRay(Math.PI / 2, 3.2, 0.048, 0.38);               /* 下 */
+    addRay(-Math.PI / 4, 3.0, 0.048, 0.36);              /* 右上 */
+    addRay(-Math.PI * 3 / 4, 2.6 - wob, 0.048, 0.34);    /* 左上 */
+    addRay(Math.PI / 4, 2.3, 0.048, 0.32);               /* 右下 */
+    addRay(Math.PI * 3 / 4, 2.45, 0.048, 0.33);          /* 左下 */
     ctx.restore();
 
     /* 光源在左上前方 */
@@ -3060,8 +3080,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     /* 星身再罩一层薄辉光，让星角边缘也带出过曝的强光感 */
     ctx.globalCompositeOperation = 'lighter';
     var bg2 = ctx.createRadialGradient(scx, scy, 0, scx, scy, stR * 1.45);
-    bg2.addColorStop(0, 'rgba(255,248,228,' + (0.34 * blink * app).toFixed(3) + ')');
-    bg2.addColorStop(0.55, 'rgba(205,228,255,' + (0.18 * blink * app).toFixed(3) + ')');
+    bg2.addColorStop(0, 'rgba(255,248,228,' + (0.15 * blink * app).toFixed(3) + ')');
+    bg2.addColorStop(0.55, 'rgba(205,228,255,' + (0.08 * blink * app).toFixed(3) + ')');
     bg2.addColorStop(1, 'rgba(170,205,255,0)');
     ctx.fillStyle = bg2;
     ctx.beginPath(); ctx.arc(scx, scy, stR * 1.45, 0, Math.PI * 2); ctx.fill();
