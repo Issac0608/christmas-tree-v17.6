@@ -297,6 +297,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 .music-url::placeholder{color:rgba(226,233,247,.35)}
 .music-url:focus{border-color:rgba(255,196,107,.65)}
 .music-row .music-btn.url-add{flex:0 0 auto;padding:4px 10px}
+.music-credit{margin:0;font-size:10.5px;line-height:1.6;letter-spacing:.06em;color:rgba(226,233,247,.45)}
+.music-credit a{color:rgba(255,196,107,.82);text-decoration:none;border-bottom:1px solid rgba(255,196,107,.35)}
+.music-credit a:hover{color:#ffd79a}
 
 /* ---------- 操作指南 ---------- */
 .guide{position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:center;
@@ -314,6 +317,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   font-size:11.5px;text-align:right}
 .guide-card .gfoot{margin-top:19px;display:flex;justify-content:flex-end}
 .guide-card .mini-btn{padding:7px 18px;font-size:11.5px}
+.guide-card a{color:#ffd79a;text-decoration:none;border-bottom:1px solid rgba(255,196,107,.4)}
 
 @media (max-width:820px){
   .deco-tab{width:26px;height:72px;font-size:15px}
@@ -1540,8 +1544,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         <input type="file" id="musicFile" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.aac" multiple hidden>
       </div>
       <div class="music-now">
-        <div class="music-title" id="musicNow">圣诞星 — 周杰伦</div>
-        <div class="music-state" id="musicState">未添加音频 · 点「添加本地音乐」选本地的《圣诞星》</div>
+        <div class="music-title" id="musicNow">Christmas — Ikson</div>
+        <div class="music-state" id="musicState">点一下页面开始播放</div>
+        <div class="music-credit" id="musicCredit">Music by Ikson · <a href="https://ikson.com" target="_blank" rel="noopener noreferrer">ikson.com</a></div>
       </div>
       <div class="music-row">
         <button class="music-btn" id="musicPrev">上一首</button>
@@ -1557,7 +1562,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         <input type="text" class="music-url" id="musicUrl" placeholder="或粘贴网络音频直链 https://…mp3 / m4a" spellcheck="false" autocomplete="off" aria-label="网络音频链接">
         <button class="music-btn url-add" id="musicUrlAdd">添加链接</button>
       </div>
-      <p class="panel-tip">《圣诞星》音频不随页面分发：点右上「添加本地音乐」选本机的《圣诞星》文件，或粘贴网络音频直链（文件名/链接带“圣诞星”会自动对上槽位）；也可添加别的歌。文件只存在这台设备里、不上传；第一次点击或触摸页面后自动播放。</p>
+      <p class="panel-tip">内置《Christmas》by Ikson（按 Ikson 使用政策免费使用，已在上方署名并链接 ikson.com）。《圣诞星》音频不随页面分发：点右上「添加本地音乐」选本机的《圣诞星》文件，或粘贴网络音频直链（文件名/链接带“圣诞星”会自动对上槽位）；也可添加别的歌。自加的音频只存在这台设备里、不上传；第一次点击或触摸页面后自动播放。</p>
     </section>
     <section class="ctl">
       <div class="ctl-head">
@@ -1586,6 +1591,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       <li><b>破碎时</b><span>所有礼物飞散，照片自己打开并一直面向屏幕，点照片可放大查看，查看时树暂停旋转。</span></li>
       <li><b>重出现</b><span>右上角循环箭头：树重新长一遍，已经放进去的照片不受影响。</span></li>
       <li><b>布置</b><span>右侧箭头打开：拖动滑块调整树下礼物、树上彩灯与铃铛的数量、飘雪速度、天上圣诞老人数量、蓝色流星数量；可添加本地背景音乐；一次可加 15 张照片。</span></li>
+      <li><b>音乐</b><span>内置《Christmas》by Ikson（<a href="https://ikson.com" target="_blank" rel="noopener noreferrer">ikson.com</a>），也可添加本地音乐或网络直链。</span></li>
       <li><b>手势</b><span>开启摄像头后：手掌左右滑动转树，张开手掌破碎，握拳复原；碎开后食指与拇指捏合点照片。</span></li>
     </ul>
     <div class="gfoot"><button class="mini-btn" id="guideClose">知道了</button></div>
@@ -7798,14 +7804,21 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     meteorMaxEl.addEventListener('change', saveMeteorRange);
   }
   /* ================= 背景音乐 =================
-     默认曲目槽位：《圣诞星》— 周杰伦（版权音频不随页面分发：点「添加本地音乐」选本机的音频文件，
-     文件名带“圣诞星”会自动对到这个槽位）；也可添加任意本地歌曲。
-     音频存在本机 IndexedDB（aurora-noel-music），不上传；第一次点击/触摸页面后自动播放。 */
-  var MUSIC_DB = 'aurora-noel-music', MUSIC_STORE = 'tracks', MUSIC_VOL_KEY = 'aurora-noel-music-vol';
+     内置曲目：《Christmas》— Ikson（随仓库分发 music/ikson-christmas.mp3；按 Ikson 使用政策免费使用，
+     须在播放器旁显眼位置署名并链接 https://ikson.com —— 面板中的 .music-credit 即署名位置，请勿删除）。
+     额外槽位：《圣诞星》— 周杰伦（版权音频不随页面分发：点「添加本地音乐」选本机的音频文件，
+     文件名带“圣诞星”会自动对到这个槽位）；也可添加任意本地歌曲或网络直链。
+     自加音频存在本机 IndexedDB（aurora-noel-music），不上传；第一次点击/触摸页面后自动播放。 */
+  var MUSIC_DB = 'aurora-noel-music', MUSIC_STORE = 'tracks', MUSIC_VOL_KEY = 'aurora-noel-music-vol', MUSIC_LAST_KEY = 'aurora-noel-music-last';
+  var MUSIC_BUILTIN_URL = 'music/ikson-christmas.mp3';
   var musicAudio = new Audio();
   musicAudio.preload = 'auto';
-  var musicTracks = [{ id: 'preset-xmas-star', title: '圣诞星', artist: '周杰伦', preset: true, url: '', blob: null }];
-  var musicCur = 0, musicWanted = true, musicErr = false, musicVol = 0.6;
+  var musicTracks = [
+    { id: 'builtin-ikson-christmas', title: 'Christmas', artist: 'Ikson', builtin: true, url: MUSIC_BUILTIN_URL, blob: null },
+    { id: 'preset-xmas-star', title: '圣诞星', artist: '周杰伦', preset: true, url: '', blob: null }
+  ];
+  var musicCur = 0, musicWanted = true, musicErr = false, musicVol = 0.6, musicLast = '';
+  try { musicLast = localStorage.getItem(MUSIC_LAST_KEY) || ''; } catch (e) { /* 忽略 */ }
   try {
     var mv0 = parseFloat(localStorage.getItem(MUSIC_VOL_KEY));
     if (isFinite(mv0) && mv0 >= 0 && mv0 <= 1) musicVol = mv0;
@@ -7823,6 +7836,19 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var musicVolEl = document.getElementById('musicVol');
   var musicUrlEl = document.getElementById('musicUrl');
   var musicUrlAddEl = document.getElementById('musicUrlAdd');
+
+  function musicTrackById(id) {
+    for (var i = 0; i < musicTracks.length; i++) if (musicTracks[i].id === id) return musicTracks[i];
+    return null;
+  }
+  function musicPresetBound() {
+    var p = musicTrackById('preset-xmas-star');
+    return !!(p && p.url);
+  }
+  function musicRemember(id) {
+    musicLast = id || '';
+    try { localStorage.setItem(MUSIC_LAST_KEY, musicLast); } catch (e) { /* 忽略 */ }
+  }
 
   function musicFmtTime(s) {
     if (!isFinite(s) || s < 0) return '';
@@ -7843,6 +7869,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     else if (!t.url) st = '未添加音频 · 点「添加本地音乐」选本地的《圣诞星》';
     else if (musicErr) st = '这个文件无法播放，换一个试试';
     else if (playing) st = '正在播放' + timeTxt;
+    else if (musicWanted && !musicAudio.currentTime) st = '点一下页面开始播放';
     else st = '已暂停' + timeTxt;
     if (musicStateEl) musicStateEl.textContent = st;
     if (musicToggleEl) {
@@ -7853,7 +7880,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     for (var i = 0; i < musicTracks.length; i++) if (musicTracks[i].url) playables++;
     if (musicPrevEl) musicPrevEl.disabled = playables < 2;
     if (musicNextEl) musicNextEl.disabled = playables < 2;
-    if (musicDelEl) musicDelEl.disabled = !(t && t.url);
+    if (musicDelEl) musicDelEl.disabled = !(t && t.url && !t.builtin);
   }
 
   function musicStart() {
@@ -7882,6 +7909,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       if (musicTracks[i].url) {
         musicCur = i;
         musicErr = false;
+        musicRemember(musicTracks[i].id);
         musicAudio.src = musicTracks[i].url;
         try { musicAudio.load(); } catch (e) {}
         musicStart();
@@ -7946,13 +7974,14 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     });
   }
 
-  /* 用 IndexedDB 里的记录重建播放列表：第 0 项永远是《圣诞星》槽位，其后是本地歌曲 */
+  /* 用 IndexedDB 里的记录重建播放列表：第 0 项是内置《Christmas》by Ikson，第 1 项是《圣诞星》槽位，其后是自加歌曲 */
   function musicApplyRecords(records, wantId, forcePlay) {
-    var prevId = wantId || (musicTracks[musicCur] && musicTracks[musicCur].id) || 'preset-xmas-star';
+    var prevId = wantId || musicLast || (musicTracks[musicCur] && musicTracks[musicCur].id) || 'builtin-ikson-christmas';
     var wasPlaying = !!(musicAudio.getAttribute('src')) && !musicAudio.paused && !musicAudio.ended;
     for (var i = 0; i < musicTracks.length; i++) {
       if (musicTracks[i].url && musicTracks[i].url.indexOf('blob:') === 0) { try { URL.revokeObjectURL(musicTracks[i].url); } catch (e) {} }
     }
+    var builtin = { id: 'builtin-ikson-christmas', title: 'Christmas', artist: 'Ikson', builtin: true, url: MUSIC_BUILTIN_URL, blob: null };
     var preset = { id: 'preset-xmas-star', title: '圣诞星', artist: '周杰伦', preset: true, url: '', blob: null };
     var locals = [];
     (records || []).slice().sort(function (a, b) { return (a.addedAt || 0) - (b.addedAt || 0); }).forEach(function (r) {
@@ -7962,13 +7991,14 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       if (r.preset === 'xmas-star') { preset.url = url; preset.blob = r.blob || null; }
       else locals.push({ id: r.id, title: r.title || r.name || '未命名', artist: r.artist || '', url: url, blob: r.blob || null, local: true });
     });
-    musicTracks = [preset].concat(locals);
+    musicTracks = [builtin, preset].concat(locals);
     musicCur = 0;
     for (var j = 0; j < musicTracks.length; j++) if (musicTracks[j].id === prevId) { musicCur = j; break; }
     if (!musicTracks[musicCur].url) {
       for (var k = 0; k < musicTracks.length; k++) if (musicTracks[k].url) { musicCur = k; break; }
     }
     var cur = musicTracks[musicCur];
+    if (cur && cur.url) musicRemember(cur.id);
     musicErr = false;
     if (cur && cur.url) {
       var same = musicAudio.getAttribute('src') === cur.url;
@@ -7991,7 +8021,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       if (f && (/^audio\//.test(f.type) || /\.(mp3|m4a|wav|flac|ogg|aac|opus)$/i.test(f.name))) files.push(f);
     }
     if (!files.length) { showToast('没选到音频文件'); return; }
-    var presetBound = !!(musicTracks[0] && musicTracks[0].url);
+    var presetBound = musicPresetBound();
     var added = 0, chain = Promise.resolve(), lastId = '';
     files.forEach(function (f, n) {
       chain = chain.then(function () {
@@ -8034,7 +8064,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var artist = '', title = base;
     var sp = base.indexOf(' - ');
     if (sp > 0) { artist = base.slice(0, sp).trim(); title = base.slice(sp + 3).trim(); }
-    var presetBound = !!(musicTracks[0] && musicTracks[0].url);
+    var presetBound = musicPresetBound();
     var rec;
     if (isXmas && !presetBound) {
       rec = { id: 'preset-xmas-star', preset: 'xmas-star', name: rawName, url: u, addedAt: Date.now() };
@@ -8052,13 +8082,14 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   function musicDeleteCurrent() {
     var t = musicTracks[musicCur];
     if (!t || !t.url) return;
+    if (t.builtin) { showToast('内置曲目《Christmas》by Ikson 不能移除'); return; }
     var id = t.id, wasPlaying = !musicAudio.paused;
     var p = id === 'preset-xmas-star' ? musicDBDel('preset-xmas-star') : musicDBDel(id);
     p.then(function () { musicClearSrc(); return musicDBAll(); }).then(function (records) {
-      musicApplyRecords(records, 'preset-xmas-star', false);
+      musicApplyRecords(records, 'builtin-ikson-christmas', false);
       var cur = musicTracks[musicCur];
       if (cur && cur.url && wasPlaying) musicStart();
-      showToast(id === 'preset-xmas-star' ? '已移除《圣诞星》的本地音频' : '已移除这首音乐');
+      showToast(id === 'preset-xmas-star' ? '已移除《圣诞星》的音频' : '已移除这首音乐');
     }).catch(function () { showToast('删除失败'); });
   }
 
