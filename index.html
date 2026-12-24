@@ -1062,8 +1062,13 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     }
   });
 
-  /* 兜底：只有主脚本完全没跑起来（语法 / 加载错误）时才自动放行；主脚本已接手就绝不到点抢跑 */
-  setTimeout(function () { if (!preloadDone && !window.__splashMainAlive) { preloadDone = true; checkExit(); } }, 18000);
+  /* 兜底：只有「整份页面已下载解析完（load 事件）」而主脚本仍未接手（语法 / 加载错误）时才自动放行。
+     慢网络下页面还在流式加载、主脚本还没下载到时绝不按固定秒数抢跑，否则会提前露出未初始化的主界面。 */
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      if (!preloadDone && !window.__splashMainAlive) { preloadDone = true; checkExit(); }
+    }, 1500);
+  }, { once: true });
 
   if (!holdForLetter) window.__splashStart();
 })();
