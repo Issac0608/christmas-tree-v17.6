@@ -374,6 +374,11 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
              aria-label="树上铃铛数量">
     </section>
     <section class="ctl">
+      <div class="ctl-head"><span>飘雪速度</span><b id="snowNum">1.0×</b></div>
+      <input type="range" class="gift-range" id="snowRange" min="0" max="300" step="10" value="100"
+             aria-label="飘雪速度">
+    </section>
+    <section class="ctl">
       <div class="ctl-head">
         <span>藏在礼物里的照片 <b id="albumCount">0/15</b></span>
         <button class="mini-btn" id="pickMany">一次选 15 张</button>
@@ -399,7 +404,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       <li><b>看照片</b><span>长按树身碎开，藏照片的礼物跟着散开，照片自己浮出来；点照片可放大。</span></li>
       <li><b>破碎时</b><span>所有礼物飞散，照片自己打开并一直面向屏幕，点照片可放大查看，查看时树暂停旋转。</span></li>
       <li><b>重出现</b><span>右上角循环箭头：树重新长一遍，已经放进去的照片不受影响。</span></li>
-      <li><b>布置</b><span>右侧箭头打开：拖动滑块调整树下礼物、树上彩灯与铃铛的数量；一次可加 15 张照片。</span></li>
+      <li><b>布置</b><span>右侧箭头打开：拖动滑块调整树下礼物、树上彩灯与铃铛的数量、飘雪速度；一次可加 15 张照片。</span></li>
       <li><b>手势</b><span>开启摄像头后：手掌左右滑动转树，张开手掌破碎，握拳复原；碎开后食指与拇指捏合点照片。</span></li>
     </ul>
     <div class="gfoot"><button class="mini-btn" id="guideClose">知道了</button></div>
@@ -1031,6 +1036,15 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
      数量和彩球一样可以在「圣诞布置」里调，分布随机、避开彩灯 */
   var BELL_KEY = 'aurora-noel-bell-count';
   var bellCount = 8, bellUserSet = false;
+  /* 飘雪速度倍率（0 = 停雪，1 = 默认，3 = 三倍速），可在「圣诞布置」里调 */
+  var SNOW_KEY = 'aurora-noel-snow-speed';
+  var snowSpeed = 1.0, snowUserSet = false;
+  (function readSnowSpeed() {
+    try {
+      var v = parseFloat(localStorage.getItem(SNOW_KEY));
+      if (isFinite(v) && v >= 0 && v <= 3) { snowSpeed = v; snowUserSet = true; }
+    } catch (e) { /* 忽略 */ }
+  })();
   (function readBellCount() {
     try {
       var v = parseInt(localStorage.getItem(BELL_KEY), 10);
@@ -1805,10 +1819,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
   /* ================= 雪 ================= */
   function updateSnow(d) {
+    var sd = d * snowSpeed;
+    if (sd <= 0) return;
     for (var i = 0; i < flakes.length; i++) {
       var f = flakes[i];
-      f.y -= f.vy * d * 2.2;
-      f.x += Math.sin(time * 0.6 + f.sway) * 0.0016 * f.drift;
+      f.y -= f.vy * sd * 2.2;
+      f.x += Math.sin(time * 0.6 + f.sway) * 0.0016 * f.drift * snowSpeed;
       if (f.y < -0.9) {
         f.y = 1.05 + Math.random() * 0.3;
         f.x = (Math.random() - 0.5) * 3.4;
@@ -6073,6 +6089,24 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       try { localStorage.setItem(BELL_KEY, String(bellCount)); } catch (e) { /* 忽略 */ }
     });
   }
+  /* 飘雪速度 */
+  var snowRange = document.getElementById('snowRange');
+  var snowNumEl = document.getElementById('snowNum');
+  function snowLabel(v) { return v.toFixed(1) + '×'; }
+  function syncSnowUI() {
+    if (snowRange) snowRange.value = String(Math.round(snowSpeed * 100));
+    if (snowNumEl) snowNumEl.textContent = snowLabel(snowSpeed);
+  }
+  if (snowRange) {
+    snowRange.addEventListener('input', function () {
+      snowSpeed = clamp((parseInt(snowRange.value, 10) || 0) / 100, 0, 3);
+      snowUserSet = true;
+      if (snowNumEl) snowNumEl.textContent = snowLabel(snowSpeed);
+    });
+    snowRange.addEventListener('change', function () {
+      try { localStorage.setItem(SNOW_KEY, String(snowSpeed)); } catch (e) { /* 忽略 */ }
+    });
+  }
   /* 面板开合：收起时右侧只剩一个箭头 */
   function setPanel(open) {
     panel.classList.toggle('open', open);
@@ -6095,6 +6129,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   syncGiftUI();
   syncLightUI();
   syncBellUI();
+  syncSnowUI();
 
   /* 左下说明条：可叉掉（本次浏览内隐藏，刷新即恢复） */
   var legendEl = document.getElementById('legend');
@@ -6681,6 +6716,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   syncGiftUI();
   syncLightUI();
   syncBellUI();
+  syncSnowUI();
   tickCountdown();
   setInterval(tickCountdown, 1000);
 
