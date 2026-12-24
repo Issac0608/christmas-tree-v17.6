@@ -479,6 +479,27 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
   window.__splashOn = true;
 
+  /* 圣诞节当天（本地 12/25）：信封先出现，收信之后缓冲页才开始播放（由信封脚本调用 __splashStart）。
+     调试参数：?xmas=1 强制当天；?xmas=0 关闭；?xmaspop=1 模拟「不是当天」。 */
+  function isXmasNow() {
+    if (/[?&]xmaspop=1/.test(qs)) return false;
+    if (/[?&]xmas=1/.test(qs)) return true;
+    if (/[?&]xmas=0/.test(qs)) return false;
+    var d = new Date();
+    return d.getMonth() === 11 && d.getDate() === 25;
+  }
+  var holdForLetter = isXmasNow();
+  var splashShown = false;
+  window.__splashStart = function () {
+    if (splashShown) return;
+    splashShown = true;
+    splashEl.style.display = '';
+    layout();
+    rafId = requestAnimationFrame(loop);
+    waitFonts();
+  };
+  if (holdForLetter) splashEl.style.display = 'none';
+
   var cv = document.getElementById('splashCv');
   var ctx = cv.getContext('2d');
   var skipBtn = document.getElementById('splashSkip');
@@ -886,8 +907,6 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (removed) return;
     removed = true;
     if (splashEl && splashEl.parentNode) splashEl.parentNode.removeChild(splashEl);
-    /* 缓冲页退场后：出现信封与信纸；没有信封脚本时直接放行主页 */
-    if (window.__letterBegin) { try { window.__letterBegin(); } catch (e) {} } else { window.__letterOn = false; }
   }
 
   function startExit() {
@@ -1000,12 +1019,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   /* 兜底：主脚本若出错，也不把缓冲页永久卡死 */
   setTimeout(function () { if (!preloadDone) { preloadDone = true; checkExit(); } }, 18000);
 
-  layout();
-  rafId = requestAnimationFrame(loop);
-  waitFonts();
+  if (!holdForLetter) window.__splashStart();
 })();
 </script>
-<!-- ===== 信封与信纸：加载完成后的开场 ===== -->
+<!-- ===== 信封与信纸：仅圣诞节当天（本地 12/25）出现的开场 ===== -->
 <div id="letterStage" role="dialog" aria-modal="true" aria-label="一封圣诞来信">
   <div class="ls-aurora" aria-hidden="true"></div>
   <div class="ls-inner">
@@ -1044,8 +1061,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   </div>
 </div>
 <script>
-/* 信封开场：加载完成后先不显示圣诞树 —— 屏幕上出现信封 → 封口上翻打开 → 信纸从信封中抽出；
-   轻触任意处把信收回信封，幕布淡出，圣诞树才开始生长。 */
+/* 信封开场：只在圣诞节当天（本地 12/25）出现 —— 屏幕上出现信封 → 封口上翻打开 → 信纸从信封中抽出；
+   轻触任意处把信收回信封。当天打开链接：信封在缓冲页之前，收信后接着播缓冲页；
+   24 号开着页面跨到 25 号 0 点（正在看圣诞树）：直接在树画面上弹出信封。 */
 (function () {
   var qs = location.search || '';
   var stage = document.getElementById('letterStage');
@@ -1056,7 +1074,17 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     window.__letterBegin = function () {};
     return;
   }
-  window.__letterOn = true;
+  /* 只有圣诞节当天才出现信封。调试参数：?xmas=1 强制当天；?xmas=0 关闭；?xmaspop=1 模拟「挂着到点弹出」 */
+  function isXmasNow() {
+    if (/[?&]xmaspop=1/.test(qs)) return false;
+    if (/[?&]xmas=1/.test(qs)) return true;
+    if (/[?&]xmas=0/.test(qs)) return false;
+    var d = new Date();
+    return d.getMonth() === 11 && d.getDate() === 25;
+  }
+  var xmasNow = isXmasNow();
+  window.__letterOn = xmasNow;
+  var mode = 'overTree';   /* 'beforeSplash' | 'overTree' */
   var wrap = document.getElementById('envWrap');
   var paper = document.getElementById('envPaper');
   var hint = document.getElementById('lsHint');
@@ -1142,8 +1170,14 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     stage.classList.add('closing');
     hint.classList.remove('on');
     if (!reduce) { wrap.classList.remove('open', 'away'); apply('in', false); }
-    T(function () { window.__letterOn = false; }, 140);   /* 幕布淡出的同时，树在背后开始生长 */
-    T(finish, reduce ? 480 : 1080);
+    if (mode === 'beforeSplash') {
+      /* 圣诞节当天：信封收好 → 缓冲页在幕布淡尽前接上（缓冲页在最上层，背景同为夜空色） */
+      T(function () { if (typeof window.__splashStart === 'function') window.__splashStart(); }, reduce ? 40 : 820);
+      T(finish, reduce ? 260 : 1020);
+    } else {
+      T(function () { window.__letterOn = false; }, 140);   /* 幕布淡出的同时，树在背后继续/开始 */
+      T(finish, reduce ? 480 : 1080);
+    }
   }
 
   function onTap() {
@@ -1170,8 +1204,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     setTimeout(function () { window.__letterBegin(); }, 120);
   }
 
-  window.__letterBegin = function () {
+  window.__letterBegin = function (m) {
     if (active) return;
+    mode = (m === 'beforeSplash') ? 'beforeSplash' : 'overTree';
     active = true;
     phase = 'anim';
     stage.style.display = 'block';
@@ -1200,6 +1235,25 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       setTimeout(go, 420);
     } else timeline();
   };
+
+  if (xmasNow) {
+    /* 圣诞节当天打开链接：信封在最前面（缓冲页已被挂起） */
+    window.__letterBegin('beforeSplash');
+  } else {
+    /* 不是当天打开的：每秒看一眼，跨到 12/25 0 点且正在浏览圣诞树时，直接把信封弹在树上 */
+    var popped = false;
+    var popTest = /[?&]xmaspop=1/.test(qs);
+    setInterval(function () {
+      if (popped || active) return;
+      if (document.getElementById('splash')) return;
+      var d = new Date();
+      if (popTest || (d.getMonth() === 11 && d.getDate() === 25)) {
+        popped = true;
+        window.__letterOn = true;
+        window.__letterBegin('overTree');
+      }
+    }, 1000);
+  }
 })();
 </script>
 <canvas id="stage" aria-label="极光下的圣诞树，长按可以碎开看照片"></canvas>
