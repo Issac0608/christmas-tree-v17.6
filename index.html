@@ -261,6 +261,23 @@ input[type=range].gift-range::-webkit-slider-thumb{-webkit-appearance:none;width
   box-shadow:0 0 10px rgba(255,196,107,.7)}
 input[type=range].gift-range::-moz-range-track{height:3px;border-radius:2px;background:rgba(255,196,107,.6)}
 input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:#ffd79a}
+/* 区间双滑块：一条轨、一道高亮区间、两个可拖圆点（左=最小值，右=最大值） */
+.range2{position:relative;height:20px;margin:0}
+.range2-rail,.range2-fill{position:absolute;top:8.5px;height:3px;border-radius:2px;pointer-events:none}
+.range2-rail{left:0;right:0;background:rgba(255,196,107,.22)}
+.range2-fill{left:0;width:0;background:linear-gradient(90deg,rgba(255,196,107,.55),rgba(255,196,107,.95));
+  box-shadow:0 0 6px rgba(255,196,107,.35)}
+.range2 input[type=range]{-webkit-appearance:none;appearance:none;position:absolute;left:0;top:0;
+  width:100%;height:20px;margin:0;background:transparent;pointer-events:none;z-index:3}
+.range2 input[type=range]:focus{outline:none}
+.range2 input[type=range]::-webkit-slider-runnable-track{height:20px;background:transparent}
+.range2 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;cursor:grab;
+  width:15px;height:15px;margin-top:2.5px;border-radius:50%;background:#ffd79a;border:none;
+  box-shadow:0 0 10px rgba(255,196,107,.7)}
+.range2 input[type=range]::-webkit-slider-thumb:active{cursor:grabbing;background:#ffe9c6}
+.range2 input[type=range]::-moz-range-track{height:20px;background:transparent}
+.range2 input[type=range]::-moz-range-thumb{pointer-events:auto;cursor:grab;width:15px;height:15px;
+  border:none;border-radius:50%;background:#ffd79a;box-shadow:0 0 10px rgba(255,196,107,.7)}
 
 /* ---------- 操作指南 ---------- */
 .guide{position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:center;
@@ -1489,9 +1506,13 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
              aria-label="天上圣诞老人数量">
     </section>
     <section class="ctl">
-      <div class="ctl-head"><span>天上蓝色流星数量</span><b id="meteorNum">3</b></div>
-      <input type="range" class="gift-range" id="meteorRange" min="0" max="20" step="1" value="3"
-             aria-label="天上蓝色流星数量">
+      <div class="ctl-head"><span>天上蓝色流星数量</span><b id="meteorNum">1–5</b></div>
+      <div class="range2" id="meteorDual">
+        <div class="range2-rail"></div>
+        <div class="range2-fill" id="meteorFill"></div>
+        <input type="range" id="meteorMin" min="0" max="20" step="1" value="1" aria-label="流星数量最小值">
+        <input type="range" id="meteorMax" min="0" max="20" step="1" value="5" aria-label="流星数量最大值">
+      </div>
     </section>
     <section class="ctl">
       <div class="ctl-head">
@@ -2175,13 +2196,20 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       if (v >= 0 && v <= 99) { santaCount = v; santaUserSet = true; }
     } catch (e) { /* 忽略 */ }
   })();
-  /* 蓝色流星数量（0–20，默认 3）：每阵一次落下这么多颗 */
-  var METEOR_KEY = 'aurora-noel-meteor-count';
-  var meteorCount = 3, meteorUserSet = false;
-  (function readMeteorCount() {
+  /* 蓝色流星数量区间（0–20，默认 1–5）：每阵落下的颗数在 [meteorMin, meteorMax] 里随机取一个 */
+  var METEOR_KEY = 'aurora-noel-meteor-range-v2';
+  var meteorMin = 1, meteorMax = 5, meteorUserSet = false;
+  (function readMeteorRange() {
     try {
-      var v = parseInt(localStorage.getItem(METEOR_KEY), 10);
-      if (v >= 0 && v <= 20) { meteorCount = v; meteorUserSet = true; }
+      var raw = localStorage.getItem(METEOR_KEY);
+      if (!raw) return;
+      var arr = JSON.parse(raw);
+      if (!arr || arr.length < 2) return;
+      var a = parseInt(arr[0], 10), b = parseInt(arr[1], 10);
+      if (!isFinite(a) || !isFinite(b)) return;
+      a = clamp(a, 0, 20); b = clamp(b, 0, 20);
+      meteorMin = Math.min(a, b); meteorMax = Math.max(a, b);
+      meteorUserSet = true;
     } catch (e) { /* 忽略 */ }
   })();
 
@@ -5404,7 +5432,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   /* ================= 蓝色流星 =================
      天空时不时落下一阵蓝色流星（冰蓝亮芯 + 深蓝光晕拖尾），斜着划向树后的地平线；
      数量在「圣诞布置」里可调（0–20），每阵一次落这么多颗，错开时间、落点与快慢。 */
-  var meteors = [], meteorClock = 0, meteorNext = 2.6, meteorSpawnQ = [];
+  var meteors = [], meteorClock = 0, meteorNext = 2.6, meteorSpawnQ = [], meteorLastN = 0;
   var METEOR_DBG = (function () {
     var o = { test: false, n: -1 };
     try {
@@ -5415,10 +5443,13 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     } catch (e) {}
     return o;
   })();
-  if (METEOR_DBG.test) meteorNext = 1.0;
+  if (METEOR_DBG.test) { meteorNext = 1.0; window.__meteorTestBurst = function () { spawnMeteorBurst(); }; }
 
   function spawnMeteorBurst() {
-    var n = METEOR_DBG.n >= 0 ? METEOR_DBG.n : Math.round(meteorCount);
+    /* 每阵随机取区间 [meteorMin, meteorMax] 里的一个整数（含两端） */
+    var n = METEOR_DBG.n >= 0 ? METEOR_DBG.n : (meteorMin + Math.floor(Math.random() * (meteorMax - meteorMin + 1)));
+    meteorLastN = n;
+    if (METEOR_DBG.test) { (window.__meteorHist = window.__meteorHist || []).push(n); }
     if (n <= 0 || !W || !H) return;
     var base = Math.min(W, H);
     var spread = Math.min(3.4, 0.55 + n * 0.16);           /* 一阵里各颗错开的总时长（秒） */
@@ -5467,7 +5498,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
 
   function drawMeteors() {
-    if (METEOR_DBG.test) window.__meteorDbg = { clock: Math.round(meteorClock * 100) / 100, next: Math.round(meteorNext * 100) / 100, active: meteors.length, queued: meteorSpawnQ.length, total: meteors.length + meteorSpawnQ.length };
+    if (METEOR_DBG.test) window.__meteorDbg = { clock: Math.round(meteorClock * 100) / 100, next: Math.round(meteorNext * 100) / 100, active: meteors.length, queued: meteorSpawnQ.length, total: meteors.length + meteorSpawnQ.length, lastN: meteorLastN, range: [meteorMin, meteorMax] };
     if (!meteors.length) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -7683,22 +7714,43 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       try { localStorage.setItem(SANTA_KEY, String(santaCount)); } catch (e) { /* 忽略 */ }
     });
   }
-  /* 天上蓝色流星数量 */
-  var meteorRange = document.getElementById('meteorRange');
+  /* 天上蓝色流星数量区间：左圆点 = 最少，右圆点 = 最多 */
+  var meteorMinEl = document.getElementById('meteorMin');
+  var meteorMaxEl = document.getElementById('meteorMax');
+  var meteorFillEl = document.getElementById('meteorFill');
   var meteorNumEl = document.getElementById('meteorNum');
   function syncMeteorUI() {
-    if (meteorRange) meteorRange.value = String(meteorCount);
-    if (meteorNumEl) meteorNumEl.textContent = String(meteorCount);
+    if (meteorMinEl) meteorMinEl.value = String(meteorMin);
+    if (meteorMaxEl) meteorMaxEl.value = String(meteorMax);
+    if (meteorFillEl) {
+      meteorFillEl.style.left = (meteorMin / 20 * 100) + '%';
+      meteorFillEl.style.width = ((meteorMax - meteorMin) / 20 * 100) + '%';
+    }
+    if (meteorNumEl) meteorNumEl.textContent = meteorMin === meteorMax ? String(meteorMin) : meteorMin + '–' + meteorMax;
+    /* 左圆点贴到最右端时浮到上层，才能再往左拖回来 */
+    if (meteorMinEl) meteorMinEl.style.zIndex = meteorMin >= 19 ? '5' : '3';
   }
-  if (meteorRange) {
-    meteorRange.addEventListener('input', function () {
-      meteorCount = clamp(parseInt(meteorRange.value, 10) || 0, 0, 20);
-      meteorUserSet = true;
-      if (meteorNumEl) meteorNumEl.textContent = String(meteorCount);
-    });
-    meteorRange.addEventListener('change', function () {
-      try { localStorage.setItem(METEOR_KEY, String(meteorCount)); } catch (e) { /* 忽略 */ }
-    });
+  function onMeteorInput(which) {
+    if (which === 'min') {
+      var v = clamp(parseInt(meteorMinEl.value, 10) || 0, 0, 20);
+      meteorMin = v;
+      if (meteorMin > meteorMax) meteorMax = meteorMin;   /* 左点拖过右点：推着右点一起走 */
+    } else {
+      var v2 = clamp(parseInt(meteorMaxEl.value, 10) || 0, 0, 20);
+      meteorMax = v2;
+      if (meteorMax < meteorMin) meteorMin = meteorMax;   /* 右点拖过左点：推着左点一起走 */
+    }
+    meteorUserSet = true;
+    syncMeteorUI();
+  }
+  if (meteorMinEl && meteorMaxEl) {
+    meteorMinEl.addEventListener('input', function () { onMeteorInput('min'); });
+    meteorMaxEl.addEventListener('input', function () { onMeteorInput('max'); });
+    var saveMeteorRange = function () {
+      try { localStorage.setItem(METEOR_KEY, JSON.stringify([meteorMin, meteorMax])); } catch (e) { /* 忽略 */ }
+    };
+    meteorMinEl.addEventListener('change', saveMeteorRange);
+    meteorMaxEl.addEventListener('change', saveMeteorRange);
   }
   /* 面板开合：收起时右侧只剩一个箭头 */
   function setPanel(open) {
