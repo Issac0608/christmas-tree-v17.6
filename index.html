@@ -1869,22 +1869,9 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   /* 树体：一个暗色实体锥，让针叶有"长在树上"的依托 */
   function drawTreeBody(env) {
     if (window.__ab && window.__ab.body) return;
-    /* 不画整块绿色剪影：树身改由实体针叶粒子堆出来，这里只留树脚落地的一圈暗影 */
-    var botY = cy + treeH * 0.5;
-    var grow = 1 + env * 0.14;
+    /* 不画整块绿色剪影：树身改由实体针叶粒子堆出来（树底阴影已按要求删除） */
     var bodyFade = clamp(sweepH() * 1.7, 0, 1);
     ctx.save();
-    ctx.globalAlpha = clamp(1 - env * 0.92, 0.06, 1) * bodyFade;
-    var bRx = radiusAt(0.02) * treeH * 0.92 * grow;
-    var bRy = bRx * 0.17;
-    var eg = ctx.createLinearGradient(0, botY - bRy, 0, botY + bRy);
-    eg.addColorStop(0, 'rgba(10,30,23,0.22)');
-    eg.addColorStop(0.5, 'rgba(6,18,14,0.26)');
-    eg.addColorStop(1, 'rgba(3,9,7,0)');
-    ctx.fillStyle = eg;
-    ctx.beginPath();
-    ctx.ellipse(cx, botY, bRx, bRy, 0, 0, Math.PI * 2);
-    ctx.fill();
 
     /* 很淡的锥形暗底：只为了让白色粒子"浮"在夜色里，不带任何枝干结构 */
     if (!window.__ab || !window.__ab.darkcone) {
