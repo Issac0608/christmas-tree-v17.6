@@ -347,7 +347,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   background:radial-gradient(125% 95% at 50% 58%,#16264a 0%,#0a1327 46%,#04060e 100%);
   transition:opacity .5s ease}
 #letterStage.on{opacity:1}
-#letterStage.closing{opacity:0;transition:opacity .8s ease .12s}
+#letterStage.closing{opacity:0;transition:opacity .85s ease .32s}
 .ls-aurora{position:absolute;left:-15%;right:-15%;top:-10%;height:74%;pointer-events:none;opacity:.42;filter:blur(28px);
   background:
     radial-gradient(40% 34% at 22% 40%,rgba(72,190,170,.30),rgba(72,190,170,0) 70%),
@@ -363,45 +363,38 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   transform:translateY(28px) scale(.94);opacity:0;
   transition:transform .85s cubic-bezier(.2,.7,.25,1),opacity .6s ease}
 #letterStage.on .env-wrap{transform:none;opacity:1}
-#letterStage.closing .env-wrap{opacity:0;transition:opacity .55s ease .1s,transform .6s ease}
-.env-shadow{position:absolute;left:5%;right:5%;bottom:-11%;height:16%;z-index:0;border-radius:50%;
-  background:radial-gradient(50% 50% at 50% 50%,rgba(0,0,0,.6),rgba(0,0,0,0) 72%);filter:blur(5px);
+#letterStage.closing .env-wrap{opacity:0;transition:opacity .62s ease .4s,transform .6s ease}
+.env-shadow{position:absolute;left:1%;right:1%;bottom:-15%;height:21%;z-index:0;border-radius:50%;
+  background:radial-gradient(50% 50% at 50% 44%,rgba(0,0,0,.64),rgba(0,0,0,.3) 40%,rgba(0,0,0,0) 74%);filter:blur(7px);
   transition:opacity .5s ease}
-.env-back,.env-front{position:absolute;inset:0;border-radius:6px}
-.env-back{z-index:1;background:linear-gradient(165deg,#d8c4a3 0%,#c2aa84 58%,#b1966e 100%);
-  box-shadow:0 26px 52px -16px rgba(0,0,0,.65),0 8px 18px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,240,215,.25)}
-.env-back::after{content:"";position:absolute;inset:0;border-radius:6px;
-  background:linear-gradient(180deg,rgba(52,26,8,.42) 0%,rgba(52,26,8,.08) 34%,rgba(52,26,8,0) 52%)}
-.env-front{z-index:3;overflow:hidden;clip-path:polygon(0 0,50% 46%,100% 0,100% 100%,0 100%);
-  background:linear-gradient(160deg,#f8eeda 0%,#efdfc4 46%,#e2cdab 100%);
-  box-shadow:inset 0 3px 7px rgba(90,55,20,.16);
-  transition:opacity .55s ease}
-.env-front::after{content:"";position:absolute;inset:0;opacity:.5;mix-blend-mode:multiply;
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.22'/></svg>")}
-.env-flap{position:absolute;left:0;top:0;width:100%;height:62%;z-index:5;pointer-events:none;transform-origin:50% 0%;
-  transform-style:preserve-3d;-webkit-transform-style:preserve-3d;
-  transform:perspective(1100px) rotateX(0deg);
-  /* z-index 延迟 0.55s 才切换：翻过 90° 之后封口落到信纸后面，信纸才是从封口「前面」抽出来的 */
-  transition:transform .95s cubic-bezier(.55,.02,.25,1),opacity .55s ease,z-index 0s linear .55s}
-.env-wrap.open .env-flap{transform:perspective(1100px) rotateX(-178deg);z-index:1}
-.ff{position:absolute;inset:0;clip-path:polygon(0 0,100% 0,50% 100%);
-  backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.ff-out{background:linear-gradient(172deg,#faf0dc 0%,#eedfc4 52%,#dcc7a4 100%)}
-.ff-out::after{content:"";position:absolute;inset:0;opacity:.5;mix-blend-mode:multiply;
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.22'/></svg>")}
-.ff-in{transform:rotateX(180deg);
+.env-shadow::after{content:"";position:absolute;left:13%;right:13%;top:30%;height:24%;border-radius:50%;
+  background:rgba(0,0,0,.5);filter:blur(4px)}
+.env-back,.env-front{position:absolute;inset:0;border-radius:5px}
+.env-back{z-index:1;
   background:
-    radial-gradient(60% 80% at 50% 20%,rgba(255,205,150,.16),rgba(255,205,150,0) 70%),
-    linear-gradient(155deg,#7e2529 0%,#5c181c 58%,#471216 100%)}
-.ff-in::after{content:"";position:absolute;inset:0;opacity:.22;
-  background-image:radial-gradient(rgba(255,220,170,.55) 1px,transparent 1.3px);background-size:13px 13px}
-.env-seal{position:absolute;left:50%;top:100%;width:16.5%;aspect-ratio:1;transform:translate(-50%,-52%);
-  border-radius:50%;display:flex;align-items:center;justify-content:center;
-  background:radial-gradient(circle at 36% 30%,#cf5457 0%,#96292e 46%,#5d1216 100%);
-  box-shadow:0 4px 8px rgba(0,0,0,.5),0 1px 2px rgba(0,0,0,.4),inset 0 1px 2px rgba(255,225,205,.5),inset 0 -3px 4px rgba(36,4,7,.65);
-  backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:opacity .4s ease}
-.env-seal svg{width:56%;height:56%;display:block;filter:drop-shadow(0 1px 1px rgba(40,5,8,.7))}
-.env-wrap.away .env-back,.env-wrap.away .env-front,.env-wrap.away .env-seal,.env-wrap.away .env-shadow{opacity:0;transition:opacity .55s ease}
+    linear-gradient(180deg,rgba(28,13,4,.66) 0%,rgba(44,22,8,.36) 15%,rgba(58,31,12,.12) 33%,rgba(58,31,12,0) 50%),
+    radial-gradient(120% 90% at 50% 102%,rgba(88,52,22,.3),rgba(88,52,22,0) 58%),
+    repeating-linear-gradient(112deg,rgba(255,238,210,.05) 0 1.5px,rgba(0,0,0,.04) 1.5px 3px,rgba(0,0,0,0) 3px 7px),
+    linear-gradient(165deg,#d9c5a4 0%,#c3ab85 58%,#b39870 100%);
+  box-shadow:0 30px 60px -18px rgba(0,0,0,.7),0 10px 22px rgba(0,0,0,.42),0 2px 4px rgba(0,0,0,.35),
+    inset 0 1px 0 rgba(255,242,220,.42),inset 0 0 0 1px rgba(255,240,215,.22),inset 0 -2px 3px rgba(70,40,12,.3)}
+.env-back::after{content:"";position:absolute;left:0;right:0;top:0;height:16%;border-radius:5px 5px 0 0;
+  background:linear-gradient(180deg,rgba(18,8,2,.6),rgba(18,8,2,0))}
+.env-front{z-index:3;overflow:hidden;clip-path:polygon(0 0,50% 46%,100% 0,100% 100%,0 100%);
+  background:
+    radial-gradient(130% 100% at 12% 4%,rgba(255,253,242,.62),rgba(255,253,242,0) 55%),
+    linear-gradient(172deg,rgba(255,248,232,0) 32%,rgba(146,106,58,.16) 100%),
+    linear-gradient(160deg,#faf1de 0%,#f0e1c6 46%,#e3cfae 100%);
+  box-shadow:inset 0 2px 5px rgba(90,55,20,.18),inset 2px 0 3px rgba(255,250,238,.35),inset -2px 0 5px rgba(120,82,40,.18);
+  transition:opacity .55s ease;
+  filter:drop-shadow(0 1px 1.2px rgba(46,24,6,.4))}
+.env-front::after{content:"";position:absolute;inset:0;opacity:.55;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.24'/></svg>")}
+.env-crease{position:absolute;left:0;top:0;width:100%;height:100%;display:block;z-index:1;pointer-events:none}
+/* 封口不再用 CSS 3D 翻面：由 JS 逐帧投影绘制（见信封脚本 setFlap），翻过 90° 后 z-index 切到信纸后面 */
+.env-flap{position:absolute;left:0;top:0;width:100%;height:100%;z-index:5;pointer-events:none;display:block;overflow:visible;
+  opacity:1;transition:opacity .55s ease}
+.env-wrap.away .env-back,.env-wrap.away .env-front,.env-wrap.away .env-shadow{opacity:0;transition:opacity .55s ease}
 .env-wrap.away .env-flap{opacity:0}
 
 /* 信纸外的一层裁切：信封还在时，信纸底边不会露到信封下面（只裁下沿，向上/左右放开） */
@@ -411,14 +404,24 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 .paper{--pw:min(84vw,392px);position:absolute;left:50%;top:0;z-index:2;width:var(--pw);aspect-ratio:400/544;
   transform-origin:50% 0;transform:translate(-50%,0) scale(.5);
   transition:transform 1.05s cubic-bezier(.34,.72,.2,1);
-  border-radius:3px;color:#2b2119;line-height:1;font-size:calc(var(--pw) * 0.084);
+  border-radius:2.5px;color:#2a211a;line-height:1;font-size:calc(var(--pw) * 0.084);
   font-family:"Zhi Mang Xing","Caveat","Noto Serif SC",cursive;
   background:
-    radial-gradient(120% 75% at 16% 6%,rgba(255,253,244,.92),rgba(255,253,244,0) 56%),
-    linear-gradient(168deg,#f7eedb 0%,#f2e6cf 46%,#e7d6b9 100%);
-  box-shadow:0 30px 56px -16px rgba(0,0,0,.66),0 8px 18px rgba(0,0,0,.4),inset 0 0 0 1px rgba(140,105,65,.16)}
-.paper::before{content:"";position:absolute;inset:0;border-radius:3px;opacity:.55;mix-blend-mode:multiply;pointer-events:none;
+    radial-gradient(130% 70% at 14% 4%,rgba(255,254,247,.95),rgba(255,254,247,0) 55%),
+    radial-gradient(110% 80% at 88% 100%,rgba(150,112,68,.2),rgba(150,112,68,0) 60%),
+    repeating-linear-gradient(92deg,rgba(120,88,48,.045) 0 1px,rgba(255,252,240,.05) 1px 2px,rgba(0,0,0,0) 2px 5px),
+    linear-gradient(168deg,#f8f0de 0%,#f3e8d2 46%,#e9d9bd 100%);
+  box-shadow:0 34px 62px -18px rgba(0,0,0,.72),0 10px 22px rgba(0,0,0,.42),0 2px 5px rgba(0,0,0,.3),
+    inset 0 1px 0 rgba(255,253,246,.85),inset 0 0 0 1px rgba(150,112,66,.2),
+    inset -2px -3px 9px rgba(120,84,44,.16),inset 3px 3px 11px rgba(255,252,242,.4)}
+.paper::before{content:"";position:absolute;inset:0;border-radius:2.5px;opacity:.55;mix-blend-mode:multiply;pointer-events:none;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23p)' opacity='0.2'/></svg>")}
+/* 纸张折痕：横两道（三折信纸）+ 中间一道很浅的竖痕 */
+.paper::after{content:"";position:absolute;inset:0;border-radius:2.5px;pointer-events:none;z-index:-1;
+  background:
+    linear-gradient(180deg,rgba(255,252,242,0) 0,rgba(255,252,242,0) calc(33.33% - 4px),rgba(255,253,245,.5) calc(33.33% - 1.6px),rgba(122,90,52,.16) calc(33.33% + .2px),rgba(122,90,52,.05) calc(33.33% + 2.2px),rgba(122,90,52,0) calc(33.33% + 7px)),
+    linear-gradient(180deg,rgba(255,252,242,0) 0,rgba(255,252,242,0) calc(66.66% - 4px),rgba(255,253,245,.5) calc(66.66% - 1.6px),rgba(122,90,52,.16) calc(66.66% + .2px),rgba(122,90,52,.05) calc(66.66% + 2.2px),rgba(122,90,52,0) calc(66.66% + 7px)),
+    linear-gradient(90deg,rgba(122,90,52,0) 0,rgba(122,90,52,0) calc(50% - 1.6px),rgba(122,90,52,.06) 50%,rgba(255,252,242,.3) calc(50% + 1.2px),rgba(255,252,242,0) calc(50% + 4px))}
 .paper .tx{white-space:nowrap;text-shadow:0 0 .5px rgba(43,34,27,.55)}
 .p-to{position:absolute;left:7.5%;top:4.4%;display:flex;align-items:baseline;gap:.14em;transform:rotate(-4deg);transform-origin:0 50%}
 .p-to-en{font-family:"Sacramento",cursive;font-size:1.95em;line-height:.8;text-shadow:0 0 .6px rgba(43,34,27,.6)}
@@ -1050,12 +1053,80 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         <div class="p-date">2026.12.24</div>
       </div>
       </div>
-      <div class="env-front" aria-hidden="true"></div>
-      <div class="env-flap" aria-hidden="true">
-        <div class="ff ff-out"></div>
-        <div class="ff ff-in"></div>
-        <div class="env-seal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.3 5.6 6 .5-4.6 4 1.4 5.9L12 16l-5.1 3.2 1.4-5.9-4.6-4 6-.5z" fill="rgba(255,214,170,.85)"/></svg></div>
+      <div class="env-front" aria-hidden="true">
+        <svg class="env-crease" viewBox="0 0 480 320" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M2 319 L240 198 M478 319 L240 198 M240 198 L240 321" fill="none" stroke="rgba(104,66,26,.30)" stroke-width="1.4" stroke-linecap="round"/>
+          <path d="M4 316.4 L240 195.2 M476 316.4 L240 195.2 M238.6 199 L238.6 321" fill="none" stroke="rgba(255,250,236,.45)" stroke-width="1.1" stroke-linecap="round"/>
+          <path d="M-2 1.4 L240 149.2 L482 1.4" fill="none" stroke="rgba(255,251,240,.6)" stroke-width="1.7" stroke-linecap="round"/>
+          <path d="M-2 5 L240 152.8 L482 5" fill="none" stroke="rgba(96,60,22,.2)" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
       </div>
+      <svg class="env-flap" id="envFlap" viewBox="0 0 480 320" aria-hidden="true">
+        <defs>
+          <linearGradient id="flapOutG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f9f0dc"/><stop offset=".45" stop-color="#f1e3c9"/><stop offset="1" stop-color="#e2cead"/>
+          </linearGradient>
+          <linearGradient id="flapOutEdge" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fffaf0" stop-opacity=".8"/><stop offset="1" stop-color="#8a6332" stop-opacity=".42"/>
+          </linearGradient>
+          <linearGradient id="flapInG" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" stop-color="#451115"/><stop offset=".4" stop-color="#6b1e23"/><stop offset=".78" stop-color="#7f282d"/><stop offset="1" stop-color="#611d26"/>
+          </linearGradient>
+          <linearGradient id="flapInSheen" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#ffd9a8" stop-opacity="0"/><stop offset=".3" stop-color="#ffd9a8" stop-opacity=".2"/>
+            <stop offset=".52" stop-color="#ffe7c4" stop-opacity=".04"/><stop offset=".74" stop-color="#ffd9a8" stop-opacity=".14"/>
+            <stop offset="1" stop-color="#ffd9a8" stop-opacity="0"/>
+          </linearGradient>
+          <pattern id="flapPat" width="17" height="17" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <circle cx="3" cy="3" r="1.25" fill="#f1c58b" fill-opacity=".5"/>
+            <circle cx="11.5" cy="11.5" r=".8" fill="#f1c58b" fill-opacity=".34"/>
+          </pattern>
+          <pattern id="flapNoise" patternUnits="userSpaceOnUse" width="140" height="140">
+            <image width="140" height="140" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.24'/%3E%3C/svg%3E"/>
+          </pattern>
+          <radialGradient id="sealRim" cx="36%" cy="30%" r="78%">
+            <stop offset="0" stop-color="#d65b5c"/><stop offset=".42" stop-color="#a02c31"/><stop offset=".8" stop-color="#6d181d"/><stop offset="1" stop-color="#4c1015"/>
+          </radialGradient>
+          <linearGradient id="sealGold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffe6c0"/><stop offset=".55" stop-color="#f0bd8d"/><stop offset="1" stop-color="#c9895c"/>
+          </linearGradient>
+          <radialGradient id="sealGloss" cx="34%" cy="26%" r="55%">
+            <stop offset="0" stop-color="#fff2ea" stop-opacity=".5"/><stop offset=".5" stop-color="#ffd6c8" stop-opacity=".12"/><stop offset="1" stop-color="#ffd6c8" stop-opacity="0"/>
+          </radialGradient>
+          <filter id="fSoft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+          <filter id="fSoft2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6"/></filter>
+        </defs>
+        <g id="flapShadG" display="none">
+          <path id="flapShadP" d="" fill="#2a1206" opacity=".3" filter="url(#fSoft)"/>
+        </g>
+        <g id="flapInnerG" display="none">
+          <path id="flapInEdge" d="" fill="none" stroke="#e7d6b6" stroke-width="2.4" stroke-linejoin="round"/>
+          <path id="flapInP" d="" fill="url(#flapInG)"/>
+          <path id="flapInPat" d="" fill="url(#flapPat)" opacity=".9"/>
+          <path id="flapInSheenP" d="" fill="url(#flapInSheen)"/>
+          <path id="flapInRim" d="" fill="none" stroke="#f4e2c0" stroke-width="6" stroke-linejoin="round" opacity=".12" filter="url(#fSoft2)"/>
+        </g>
+        <g id="flapOuterG">
+          <path id="flapOutP" d="" fill="url(#flapOutG)"/>
+          <path id="flapOutNoise" d="" fill="url(#flapNoise)" opacity=".9"/>
+          <path id="flapOutShade" d="" fill="#3a2109" opacity="0"/>
+          <path id="flapOutLine" d="" fill="none" stroke="url(#flapOutEdge)" stroke-width="1.6" stroke-linejoin="round"/>
+          <g id="sealG" transform="translate(240 196) scale(1 1)">
+            <ellipse cx="2" cy="6" rx="41" ry="39" fill="#1c0405" opacity=".55" filter="url(#fSoft2)"/>
+            <path d="M1.5 -39.5 C10.5 -40.5 18.5 -36 24.5 -30.5 C30.5 -26.5 37.5 -21.5 39.5 -12.5 C41 -4.5 38.5 5 37 11.5 C35.5 19.5 30.5 27 22.5 32.5 C14.5 37.5 5.5 40.5 -2.5 39.5 C-11.5 38.5 -19.5 34.5 -25.5 28 C-31.5 21.5 -37.5 14 -38.5 4.5 C-39.5 -3.5 -36 -11.5 -32.5 -19.5 C-28.5 -27.5 -21.5 -34.5 -13.5 -37.5 C-8.5 -39.5 -4 -39.5 1.5 -39.5 Z" fill="url(#sealRim)"/>
+            <path d="M1.5 -39.5 C10.5 -40.5 18.5 -36 24.5 -30.5 C30.5 -26.5 37.5 -21.5 39.5 -12.5 C41 -4.5 38.5 5 37 11.5 C35.5 19.5 30.5 27 22.5 32.5 C14.5 37.5 5.5 40.5 -2.5 39.5 C-11.5 38.5 -19.5 34.5 -25.5 28 C-31.5 21.5 -37.5 14 -38.5 4.5 C-39.5 -3.5 -36 -11.5 -32.5 -19.5 C-28.5 -27.5 -21.5 -34.5 -13.5 -37.5 C-8.5 -39.5 -4 -39.5 1.5 -39.5 Z" fill="url(#sealGloss)"/>
+            <ellipse cx="0" cy="0" rx="28.5" ry="28" fill="none" stroke="#4b0d11" stroke-width="2" opacity=".55"/>
+            <ellipse cx="-0.6" cy="-0.8" rx="27.2" ry="26.8" fill="none" stroke="#ffb9a4" stroke-width="1.1" opacity=".26"/>
+            <path d="M-22 -17 C-15 -27 -3 -32 9 -30" fill="none" stroke="#ffe3d6" stroke-width="3.2" stroke-linecap="round" opacity=".34" filter="url(#fSoft2)"/>
+            <path d="M20 27 C28 21 33 12 34 3" fill="none" stroke="#2a0507" stroke-width="3" stroke-linecap="round" opacity=".38" filter="url(#fSoft2)"/>
+            <g transform="translate(-31.2 -29.1) scale(2.6)">
+              <path d="M12 3.2l2.3 5.6 6 .5-4.6 4 1.4 5.9L12 16l-5.1 3.2 1.4-5.9-4.6-4 6-.5z" transform="translate(0.55 0.75)" fill="#3c0b0e" opacity=".6"/>
+              <path d="M12 3.2l2.3 5.6 6 .5-4.6 4 1.4 5.9L12 16l-5.1 3.2 1.4-5.9-4.6-4 6-.5z" transform="translate(-0.35 -0.45)" fill="#ffe9c8" opacity=".5"/>
+              <path d="M12 3.2l2.3 5.6 6 .5-4.6 4 1.4 5.9L12 16l-5.1 3.2 1.4-5.9-4.6-4 6-.5z" fill="url(#sealGold)" opacity=".9"/>
+            </g>
+          </g>
+        </g>
+      </svg>
     </div>
     <div class="ls-hint" id="lsHint"><span>轻触任意处，收好这封信</span></div>
   </div>
@@ -1145,8 +1216,85 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (instant) { void paper.offsetWidth; paper.style.transition = ''; }
   }
 
+  /* ---------- 封口：绕信封上沿真实翻转的投影绘制 ----------
+     角度 0° = 合上（象牙白外脸 + 火漆封口朝下盖在口袋上）；90° = 侧立；180° = 完全翻开（尖角朝上、露出酒红内衬和金色小点）。
+     旧版靠 CSS rotateX(-178deg) + backface 翻转，结果封口翻过去后倒着悬在信封上方，像顶红帽子 —— 这里改成逐帧算投影。 */
+  var flapSvg = document.getElementById('envFlap');
+  var fShadG = document.getElementById('flapShadG'), fShadP = document.getElementById('flapShadP');
+  var fInnerG = document.getElementById('flapInnerG'), fOuterG = document.getElementById('flapOuterG');
+  var fInP = document.getElementById('flapInP'), fInEdge = document.getElementById('flapInEdge'),
+      fInPat = document.getElementById('flapInPat'), fInSheen = document.getElementById('flapInSheenP'),
+      fInRim = document.getElementById('flapInRim');
+  var fOutP = document.getElementById('flapOutP'), fOutNoise = document.getElementById('flapOutNoise'),
+      fOutShade = document.getElementById('flapOutShade'), fOutLine = document.getElementById('flapOutLine');
+  var sealG = document.getElementById('sealG');
+  var FLAP_W = 480, FLAP_H = 320 * 0.62, FLAP_D = 1150, FLAP_SEAL = FLAP_H - 2;
+  var flapAngle = 0, flapRaf = 0;
+
+  function setFlap(deg) {
+    if (!flapSvg) return;
+    flapAngle = deg;
+    var rad = deg * 3.141592653589793 / 180, c = Math.cos(rad), s = Math.sin(rad);
+    var ay = FLAP_H * c * (FLAP_D / (FLAP_D - FLAP_H * s));   /* 尖端在画面上的 y（负值 = 在信封上沿之上） */
+    if (c < 0) {
+      /* 翻过 90°：露出内衬，尖角朝上；封口退到信纸后面（z-index 1） */
+      flapSvg.style.zIndex = '1';
+      fOuterG.setAttribute('display', 'none'); fShadG.setAttribute('display', 'none');
+      fInnerG.removeAttribute('display');
+      var d = 'M0 0 L' + FLAP_W + ' 0 L240 ' + ay.toFixed(2) + ' Z';
+      fInP.setAttribute('d', d); fInPat.setAttribute('d', d); fInSheen.setAttribute('d', d);
+      fInRim.setAttribute('d', d); fInEdge.setAttribute('d', d);
+      var settle = Math.max(0, Math.min(1, (Math.abs(deg) - 90) / 90));
+      fInP.setAttribute('opacity', (0.78 + 0.22 * settle).toFixed(3));
+      fInPat.setAttribute('opacity', (0.4 + 0.5 * settle).toFixed(3));
+      fInSheen.setAttribute('opacity', (0.5 + 0.5 * settle).toFixed(3));
+      fInEdge.setAttribute('opacity', (0.7 + 0.3 * settle).toFixed(3));
+    } else {
+      /* 还没过 90°：象牙白外脸 + 火漆封口朝前，压在信纸/口袋之上（z-index 5），并往信封上投影 */
+      flapSvg.style.zIndex = '5';
+      fInnerG.setAttribute('display', 'none');
+      fOuterG.removeAttribute('display');
+      var d2 = 'M0 0 L' + FLAP_W + ' 0 L240 ' + ay.toFixed(2) + ' Z';
+      fOutP.setAttribute('d', d2); fOutNoise.setAttribute('d', d2); fOutLine.setAttribute('d', d2);
+      fOutShade.setAttribute('d', d2);
+      fOutShade.setAttribute('opacity', (0.3 * Math.pow(s, 1.4)).toFixed(3));
+      fOutP.setAttribute('opacity', (0.9 + 0.1 * Math.max(0, c)).toFixed(3));
+      if (s < 0.985) {
+        fShadG.removeAttribute('display');
+        var sy = Math.max(ay, 3) + 9;
+        fShadP.setAttribute('d', 'M-10 11 L' + (FLAP_W + 10) + ' 11 L240 ' + sy.toFixed(2) + ' Z');
+        fShadP.setAttribute('opacity', (0.34 * Math.pow(Math.max(0, c), 0.65)).toFixed(3));
+      } else {
+        fShadG.setAttribute('display', 'none');
+      }
+      var kk = FLAP_D / (FLAP_D - FLAP_SEAL * s);
+      var cy = FLAP_SEAL * c * kk;
+      sealG.setAttribute('transform', 'translate(240 ' + cy.toFixed(2) + ') scale(' + kk.toFixed(4) + ' ' + Math.max(0.001, kk * c).toFixed(4) + ')');
+      sealG.setAttribute('opacity', c > 0.04 ? '1' : '0');
+    }
+  }
+  function flapCancel() { if (flapRaf) { cancelAnimationFrame(flapRaf); flapRaf = 0; } }
+  function flapTo(target, dur, delay, bounce) {
+    flapCancel();
+    var from = flapAngle, t0 = performance.now() + (delay || 0);
+    if (dur <= 0) { setFlap(target); return; }
+    function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+    function tick(now) {
+      if (now < t0) { flapRaf = requestAnimationFrame(tick); return; }
+      var t = Math.min(1, (now - t0) / dur);
+      var a = from + (target - from) * ease(t);
+      if (bounce && t > 0.74) { var u = (t - 0.74) / 0.26; a += bounce * Math.sin(u * Math.PI); }
+      setFlap(a);
+      if (t < 1) { flapRaf = requestAnimationFrame(tick); }
+      else { flapRaf = 0; setFlap(target); }
+    }
+    flapRaf = requestAnimationFrame(tick);
+  }
+
   function fastForward() {
     clearT();
+    flapCancel();
+    setFlap(180);
     wrap.classList.add('open', 'away');
     apply('read', false);
     hint.classList.add('on');
@@ -1154,6 +1302,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   }
 
   function finish() {
+    flapCancel();
     active = false;
     phase = 'done';
     stage.classList.remove('on', 'closing');
@@ -1169,14 +1318,20 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     phase = 'closing';
     stage.classList.add('closing');
     hint.classList.remove('on');
-    if (!reduce) { wrap.classList.remove('open', 'away'); apply('in', false); }
+    if (!reduce) {
+      wrap.classList.remove('open', 'away');
+      apply('in', false);                       /* 信纸先往信封里滑回去 */
+      flapTo(0, 780, 230, 0);                   /* 封口随后合上（<90° 时自动回到最上层盖住信纸） */
+    } else {
+      flapCancel(); setFlap(0);
+    }
     if (mode === 'beforeSplash') {
-      /* 圣诞节当天：信封收好 → 缓冲页在幕布淡尽前接上（缓冲页在最上层，背景同为夜空色） */
-      T(function () { if (typeof window.__splashStart === 'function') window.__splashStart(); }, reduce ? 40 : 820);
-      T(finish, reduce ? 260 : 1020);
+      /* 圣诞节当天：信封收好 → 缓冲页在幕尽前接上（缓冲页在最上层，背景同为夜空色） */
+      T(function () { if (typeof window.__splashStart === 'function') window.__splashStart(); }, reduce ? 40 : 1000);
+      T(finish, reduce ? 260 : 1200);
     } else {
       T(function () { window.__letterOn = false; }, 140);   /* 幕布淡出的同时，树在背后继续/开始 */
-      T(finish, reduce ? 480 : 1080);
+      T(finish, reduce ? 480 : 1260);
     }
   }
 
@@ -1209,6 +1364,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     mode = (m === 'beforeSplash') ? 'beforeSplash' : 'overTree';
     active = true;
     phase = 'anim';
+    flapCancel(); setFlap(0);
     stage.style.display = 'block';
     apply('in', true);
     void stage.offsetWidth;
@@ -1218,10 +1374,10 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     function timeline() {
       if (started || phase !== 'anim') return;
       started = true;
-      T(function () { wrap.classList.add('open'); }, 640);        /* 封口上翻打开（约 1.6s 翻到位） */
-      T(function () { apply('read', false); }, 1600);            /* 信纸从信封里抽出 */
-      T(function () { wrap.classList.add('away'); }, 2200);      /* 信封淡出 */
-      T(function () { hint.classList.add('on'); phase = 'read'; }, 3180);
+      T(function () { wrap.classList.add('open'); flapTo(180, 1040, 0, 7); }, 560);  /* 封口绕上沿翻开（带一点回弹），约 1.6s 翻到位 */
+      T(function () { apply('read', false); }, 1650);            /* 信纸从信封里抽出 */
+      T(function () { wrap.classList.add('away'); }, 2250);      /* 信封淡出 */
+      T(function () { hint.classList.add('on'); phase = 'read'; }, 3200);
     }
     if (document.fonts && document.fonts.load) {
       var done = false;
