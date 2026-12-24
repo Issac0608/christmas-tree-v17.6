@@ -6,6 +6,8 @@
 <title>Christmas Tree · v17.6</title>
 <meta name="description" content="极光下的圣诞树：长按树身碎开，礼物飞散，藏着照片的礼物会自己打开。">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Noto+Serif+SC:wght@300;400;600&display=swap">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Long+Cang&display=swap">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Caveat&display=swap">
 <style>
 :root{
   --snow:#f4f7ff;
@@ -339,6 +341,116 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   animation:spLoadBar 1.25s linear infinite}
 @keyframes spLoadBar{0%{left:-40%}100%{left:100%}}
 .splash-load span{font-size:11px;letter-spacing:.34em;text-indent:.34em;color:rgba(244,247,255,.56)}
+
+/* ---------- 信封与信纸：加载完成后的开场 ---------- */
+#letterStage{position:fixed;inset:0;z-index:99990;display:none;overflow:hidden;opacity:0;
+  background:radial-gradient(125% 95% at 50% 58%,#16264a 0%,#0a1327 46%,#04060e 100%);
+  transition:opacity .5s ease}
+#letterStage.on{opacity:1}
+#letterStage.closing{opacity:0;transition:opacity .8s ease .12s}
+.ls-aurora{position:absolute;left:-15%;right:-15%;top:-10%;height:74%;pointer-events:none;opacity:.42;filter:blur(28px);
+  background:
+    radial-gradient(40% 34% at 22% 40%,rgba(72,190,170,.30),rgba(72,190,170,0) 70%),
+    radial-gradient(46% 36% at 74% 30%,rgba(80,130,235,.27),rgba(80,130,235,0) 72%),
+    radial-gradient(34% 30% at 52% 48%,rgba(120,90,220,.16),rgba(120,90,220,0) 70%)}
+.ls-star{position:absolute;border-radius:50%;background:#fff;pointer-events:none;
+  animation:lsTw 3.8s ease-in-out infinite}
+.ls-star.bk{background:radial-gradient(circle,rgba(255,236,200,.55),rgba(255,236,200,0) 70%);filter:blur(1.2px);animation:none;opacity:.5}
+@keyframes lsTw{0%,100%{opacity:.18;transform:scale(.82)}50%{opacity:.95;transform:scale(1)}}
+.ls-inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:clamp(16px,3vh,30px);padding:20px 0}
+.env-wrap{--ew:min(86vw,456px);position:relative;width:var(--ew);aspect-ratio:480/320;flex:0 0 auto;
+  transform:translateY(28px) scale(.94);opacity:0;
+  transition:transform .85s cubic-bezier(.2,.7,.25,1),opacity .6s ease}
+#letterStage.on .env-wrap{transform:none;opacity:1}
+#letterStage.closing .env-wrap{opacity:0;transition:opacity .55s ease .1s,transform .6s ease}
+.env-shadow{position:absolute;left:5%;right:5%;bottom:-11%;height:16%;z-index:0;border-radius:50%;
+  background:radial-gradient(50% 50% at 50% 50%,rgba(0,0,0,.6),rgba(0,0,0,0) 72%);filter:blur(5px);
+  transition:opacity .5s ease}
+.env-back,.env-front{position:absolute;inset:0;border-radius:6px}
+.env-back{z-index:1;background:linear-gradient(165deg,#d8c4a3 0%,#c2aa84 58%,#b1966e 100%);
+  box-shadow:0 26px 52px -16px rgba(0,0,0,.65),0 8px 18px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,240,215,.25)}
+.env-back::after{content:"";position:absolute;inset:0;border-radius:6px;
+  background:linear-gradient(180deg,rgba(52,26,8,.42) 0%,rgba(52,26,8,.08) 34%,rgba(52,26,8,0) 52%)}
+.env-front{z-index:3;overflow:hidden;clip-path:polygon(0 0,50% 46%,100% 0,100% 100%,0 100%);
+  background:linear-gradient(160deg,#f8eeda 0%,#efdfc4 46%,#e2cdab 100%);
+  box-shadow:inset 0 3px 7px rgba(90,55,20,.16);
+  transition:opacity .55s ease}
+.env-front::after{content:"";position:absolute;inset:0;opacity:.5;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.22'/></svg>")}
+.env-flap{position:absolute;left:0;top:0;width:100%;height:62%;z-index:5;pointer-events:none;transform-origin:50% 0%;
+  transform-style:preserve-3d;-webkit-transform-style:preserve-3d;
+  transform:perspective(1100px) rotateX(0deg);
+  /* z-index 延迟 0.55s 才切换：翻过 90° 之后封口落到信纸后面，信纸才是从封口「前面」抽出来的 */
+  transition:transform .95s cubic-bezier(.55,.02,.25,1),opacity .55s ease,z-index 0s linear .55s}
+.env-wrap.open .env-flap{transform:perspective(1100px) rotateX(-178deg);z-index:1}
+.ff{position:absolute;inset:0;clip-path:polygon(0 0,100% 0,50% 100%);
+  backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.ff-out{background:linear-gradient(172deg,#faf0dc 0%,#eedfc4 52%,#dcc7a4 100%)}
+.ff-out::after{content:"";position:absolute;inset:0;opacity:.5;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.22'/></svg>")}
+.ff-in{transform:rotateX(180deg);
+  background:
+    radial-gradient(60% 80% at 50% 20%,rgba(255,205,150,.16),rgba(255,205,150,0) 70%),
+    linear-gradient(155deg,#7e2529 0%,#5c181c 58%,#471216 100%)}
+.ff-in::after{content:"";position:absolute;inset:0;opacity:.22;
+  background-image:radial-gradient(rgba(255,220,170,.55) 1px,transparent 1.3px);background-size:13px 13px}
+.env-seal{position:absolute;left:50%;top:100%;width:16.5%;aspect-ratio:1;transform:translate(-50%,-52%);
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 36% 30%,#cf5457 0%,#96292e 46%,#5d1216 100%);
+  box-shadow:0 4px 8px rgba(0,0,0,.5),0 1px 2px rgba(0,0,0,.4),inset 0 1px 2px rgba(255,225,205,.5),inset 0 -3px 4px rgba(36,4,7,.65);
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:opacity .4s ease}
+.env-seal svg{width:56%;height:56%;display:block;filter:drop-shadow(0 1px 1px rgba(40,5,8,.7))}
+.env-wrap.away .env-back,.env-wrap.away .env-front,.env-wrap.away .env-seal,.env-wrap.away .env-shadow{opacity:0;transition:opacity .55s ease}
+.env-wrap.away .env-flap{opacity:0}
+
+/* 信纸外的一层裁切：信封还在时，信纸底边不会露到信封下面（只裁下沿，向上/左右放开） */
+.paper-hold{position:absolute;inset:0;z-index:2;pointer-events:none;clip-path:inset(-2000px -2000px 0 -2000px)}
+.env-wrap.away .paper-hold{clip-path:inset(-2000px)}
+/* 信纸：米色手写纸，内容按参考图的手写版式摆放 */
+.paper{--pw:min(84vw,392px);position:absolute;left:50%;top:0;z-index:2;width:var(--pw);aspect-ratio:400/544;
+  transform-origin:50% 0;transform:translate(-50%,0) scale(.5);
+  transition:transform 1.05s cubic-bezier(.34,.72,.2,1);
+  border-radius:3px;color:#2b2119;line-height:1;font-size:calc(var(--pw) * 0.084);
+  font-family:"Long Cang","Caveat","Noto Serif SC",cursive;
+  background:
+    radial-gradient(120% 75% at 16% 6%,rgba(255,253,244,.92),rgba(255,253,244,0) 56%),
+    linear-gradient(168deg,#f7eedb 0%,#f2e6cf 46%,#e7d6b9 100%);
+  box-shadow:0 30px 56px -16px rgba(0,0,0,.66),0 8px 18px rgba(0,0,0,.4),inset 0 0 0 1px rgba(140,105,65,.16)}
+.paper::before{content:"";position:absolute;inset:0;border-radius:3px;opacity:.55;mix-blend-mode:multiply;pointer-events:none;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23p)' opacity='0.2'/></svg>")}
+.paper .tx{white-space:nowrap;text-shadow:0 0 .5px rgba(43,34,27,.55)}
+.p-to{position:absolute;left:7.5%;top:4.4%;display:flex;align-items:baseline;gap:.14em;transform:rotate(-4deg);transform-origin:0 50%}
+.p-to-en{font-family:"Caveat",cursive;font-size:1.95em;line-height:.8;text-shadow:0 0 .6px rgba(43,34,27,.6)}
+.p-to-name{font-size:1.34em;letter-spacing:.03em}
+.pl{position:absolute;white-space:nowrap;transform-origin:0 50%}
+.pl1{left:27.5%;top:22.4%;transform:rotate(-3deg)}
+.pl2{left:19%;top:30.4%;transform:rotate(-2.4deg)}
+.pl3{left:11%;top:38.6%;transform:rotate(-2deg)}
+.pl4{left:11%;top:46.8%;transform:rotate(-1.8deg);font-size:.96em}
+.pl5{left:5%;top:54.8%;transform:rotate(-1.4deg);font-size:.86em}
+.p-eyes{position:absolute;left:33%;top:64.6%;font-family:"Caveat",cursive;font-size:.52em;letter-spacing:.08em;color:#3a2f25;transform:rotate(-6deg)}
+.p-sign{position:absolute;right:4.5%;top:60.6%;display:flex;align-items:flex-end;transform:rotate(-5deg);transform-origin:100% 60%}
+.p-merry{font-family:"Caveat",cursive;font-size:1.46em;line-height:1;white-space:nowrap;text-shadow:0 0 .7px rgba(43,34,27,.6)}
+.p-date{position:absolute;right:9%;top:70.4%;font-family:"Caveat",cursive;font-size:1.04em;transform:rotate(-5deg);text-shadow:0 0 .6px rgba(43,34,27,.55)}
+.dd{position:absolute;overflow:visible;fill:none;stroke:#33281f;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.dd-sw{position:relative;flex:0 0 auto;width:2.55em;height:1.5em;margin:0 -.2em -.1em -.05em}
+.dd-star{left:35.5%;top:12.4%;width:1.5em;height:1.62em;transform:rotate(-6deg)}
+.dd-h1{left:19.6%;top:23.2%;width:.84em;height:.84em;transform:rotate(-14deg)}
+.dd-s1{left:7.2%;top:28%;width:.85em;height:.85em;transform:rotate(8deg)}
+.dd-e{left:4.6%;top:39.8%;width:.72em;height:.72em;transform:rotate(10deg)}
+.dd-h2{left:77.8%;top:37.6%;width:.82em;height:.82em;transform:rotate(10deg)}
+.dd-arc{left:86.5%;top:43.8%;width:1.1em;height:1.35em;transform:rotate(4deg)}
+.dd-s2{left:3.4%;top:45.4%;width:.62em;height:.62em;transform:rotate(20deg)}
+.dd-s3{left:4.2%;top:52%;width:.62em;height:.62em;transform:rotate(-8deg)}
+.ls-hint{position:absolute;left:0;right:0;bottom:clamp(18px,4.5vh,40px);min-height:22px;display:flex;align-items:center;justify-content:center;
+  font-size:12px;letter-spacing:.32em;text-indent:.32em;
+  color:rgba(246,238,224,.66);opacity:0;transform:translateY(6px);transition:opacity .55s ease,transform .55s ease;pointer-events:none}
+.ls-hint.on{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+  #letterStage,.env-wrap,.paper,.env-flap,.ls-hint{transition:none!important}
+  .ls-star{animation:none}
+}
 </style>
 </head>
 <body>
@@ -774,6 +886,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     if (removed) return;
     removed = true;
     if (splashEl && splashEl.parentNode) splashEl.parentNode.removeChild(splashEl);
+    /* 缓冲页退场后：出现信封与信纸；没有信封脚本时直接放行主页 */
+    if (window.__letterBegin) { try { window.__letterBegin(); } catch (e) {} } else { window.__letterOn = false; }
   }
 
   function startExit() {
@@ -889,6 +1003,203 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   layout();
   rafId = requestAnimationFrame(loop);
   waitFonts();
+})();
+</script>
+<!-- ===== 信封与信纸：加载完成后的开场 ===== -->
+<div id="letterStage" role="dialog" aria-modal="true" aria-label="一封圣诞来信">
+  <div class="ls-aurora" aria-hidden="true"></div>
+  <div class="ls-inner">
+    <div class="env-wrap" id="envWrap">
+      <div class="env-shadow" aria-hidden="true"></div>
+      <div class="env-back" aria-hidden="true"></div>
+      <div class="paper-hold" id="paperHold">
+      <div class="paper" id="envPaper">
+        <div class="p-to"><span class="p-to-en">To:</span><span class="p-to-name">祈斤斤</span></div>
+        <svg class="dd dd-star" viewBox="0 0 48 52" aria-hidden="true"><path d="M24 15.2 L27.7 23.2 L36.6 24 L29.7 29.9 L31.9 38.7 L24 33.9 L16.3 38.9 L18.5 30 L12 24.3 L20.8 23.2 Z"/><path d="M15.3 9.4 l3.3 3.8 M33.2 8.6 l-2.7 4.1 M24 5.8 l0.6 4.6"/></svg>
+        <svg class="dd dd-h1" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6 C6.6 16.8 3.4 13.2 4.6 9.8 C5.6 6.9 9.2 6.6 11.4 9.7 C11.9 10.4 12 10.9 12 11.3 C12.5 10.1 13.7 7.5 16.4 7.6 C19.8 7.7 21 11.1 19.2 14.1 C17.6 16.8 14.4 18.9 12 20.6 Z"/></svg>
+        <div class="pl pl1"><span class="tx">在这个</span></div>
+        <svg class="dd dd-s1" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 C12.4 8 12.5 11.4 12 20.5 M3.6 12.2 C7.2 11.8 10.4 11.8 20.4 12.3 M6.6 6.8 C8.4 8.6 9.7 10 10.9 11.4 M17.6 6.4 C16.2 8 15 9.4 13.4 11.2"/></svg>
+        <div class="pl pl2"><span class="tx">没有冬青树</span></div>
+        <svg class="dd dd-e" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.6 13.4 C15.2 17.6 8.6 18.4 6.8 14.6 C5.2 11 9.2 7.4 13.2 9.4 C15.6 10.6 15.2 13.8 12 15.8"/></svg>
+        <div class="pl pl3"><span class="tx">和金色铃铛的地方</span></div>
+        <svg class="dd dd-h2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6 C6.6 16.8 3.4 13.2 4.6 9.8 C5.6 6.9 9.2 6.6 11.4 9.7 C11.9 10.4 12 10.9 12 11.3 C12.5 10.1 13.7 7.5 16.4 7.6 C19.8 7.7 21 11.1 19.2 14.1 C17.6 16.8 14.4 18.9 12 20.6 Z"/></svg>
+        <svg class="dd dd-s2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 C12.4 8 12.5 11.4 12 20.5 M3.6 12.2 C7.2 11.8 10.4 11.8 20.4 12.3 M6.6 6.8 C8.4 8.6 9.7 10 10.9 11.4 M17.6 6.4 C16.2 8 15 9.4 13.4 11.2"/></svg>
+        <div class="pl pl4"><span class="tx">想和你一起等漫天大雪</span></div>
+        <svg class="dd dd-arc" viewBox="0 0 28 36" aria-hidden="true"><path d="M5 5 C15 9 20 20 13 31"/></svg>
+        <svg class="dd dd-s3" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 C12.4 8 12.5 11.4 12 20.5 M3.6 12.2 C7.2 11.8 10.4 11.8 20.4 12.3 M6.6 6.8 C8.4 8.6 9.7 10 10.9 11.4 M17.6 6.4 C16.2 8 15 9.4 13.4 11.2"/></svg>
+        <div class="pl pl5"><span class="tx">也等新年烟花和更好的我们.</span></div>
+        <span class="p-eyes">o.v.o</span>
+        <div class="p-sign"><svg class="dd dd-sw" viewBox="0 0 64 40" aria-hidden="true"><path d="M2 28 C7 24.5 11 26 15 32 C24 24 37 10 61 4"/></svg><span class="p-merry">Merry Christmas.</span></div>
+        <div class="p-date">2025.12.8</div>
+      </div>
+      </div>
+      <div class="env-front" aria-hidden="true"></div>
+      <div class="env-flap" aria-hidden="true">
+        <div class="ff ff-out"></div>
+        <div class="ff ff-in"></div>
+        <div class="env-seal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.3 5.6 6 .5-4.6 4 1.4 5.9L12 16l-5.1 3.2 1.4-5.9-4.6-4 6-.5z" fill="rgba(255,214,170,.85)"/></svg></div>
+      </div>
+    </div>
+    <div class="ls-hint" id="lsHint"><span>轻触任意处，收好这封信</span></div>
+  </div>
+</div>
+<script>
+/* 信封开场：加载完成后先不显示圣诞树 —— 屏幕上出现信封 → 封口上翻打开 → 信纸从信封中抽出；
+   轻触任意处把信收回信封，幕布淡出，圣诞树才开始生长。 */
+(function () {
+  var qs = location.search || '';
+  var stage = document.getElementById('letterStage');
+  if (!stage) { window.__letterOn = false; return; }
+  if (/[?&](nonsplash|tfix)=/.test(qs) || /[?&]splash=0/.test(qs) || /[?&]noletterscene=1/.test(qs)) {
+    stage.style.display = 'none';
+    window.__letterOn = false;
+    window.__letterBegin = function () {};
+    return;
+  }
+  window.__letterOn = true;
+  var wrap = document.getElementById('envWrap');
+  var paper = document.getElementById('envPaper');
+  var hint = document.getElementById('lsHint');
+  var reduce = false;
+  try { reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+
+  /* 缓冲页播放时就先把两种手写体拉下来 */
+  if (document.fonts && document.fonts.load) {
+    try {
+      document.fonts.load('20px "Long Cang"', '在这个没有冬青树');
+      document.fonts.load('20px "Caveat"', 'To: Merry Christmas.');
+    } catch (e) {}
+  }
+
+  /* 夜空星点 */
+  (function () {
+    var i, n = 92;
+    for (i = 0; i < n; i++) {
+      var s = document.createElement('span');
+      var big = i < 9;
+      s.className = big ? 'ls-star bk' : 'ls-star';
+      var sz = big ? (8 + Math.random() * 18) : (0.8 + Math.random() * 1.7);
+      s.style.left = (Math.random() * 100).toFixed(2) + '%';
+      s.style.top = (Math.random() * 100).toFixed(2) + '%';
+      s.style.width = sz.toFixed(1) + 'px';
+      s.style.height = sz.toFixed(1) + 'px';
+      if (!big) {
+        s.style.animationDuration = (2.6 + Math.random() * 3.4).toFixed(2) + 's';
+        s.style.animationDelay = (-Math.random() * 6).toFixed(2) + 's';
+      }
+      stage.insertBefore(s, stage.firstChild);
+    }
+  })();
+
+  var active = false, phase = 'idle', cur = 'in', timers = [];
+
+  function T(fn, ms) { timers.push(setTimeout(fn, ms)); }
+  function clearT() { for (var i = 0; i < timers.length; i++) clearTimeout(timers[i]); timers = []; }
+
+  /* 信纸：封在信封里时的尺寸/位置（in）与抽出后居中阅读的尺寸/位置（read） */
+  function geom() {
+    var ew = wrap.offsetWidth || 1, eh = wrap.offsetHeight || 1;
+    var pw = paper.offsetWidth || 1, ph = paper.offsetHeight || 1;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var envTop = wrap.offsetTop;
+    var s0 = Math.min(0.62, (eh * 0.86) / ph, (ew * 0.56) / pw);
+    var sR = Math.min(1, (vh * 0.74) / ph, (vw * 0.9) / pw);
+    return { pw: pw, ph: ph, envTop: envTop, s0: s0, sR: sR, tyIn: (eh - ph * s0) / 2 + eh * 0.03 };
+  }
+
+  function apply(state, instant) {
+    cur = state;
+    var g = geom();
+    var s = state === 'read' ? g.sR : g.s0;
+    var ty = state === 'read' ? (window.innerHeight * 0.452 - g.envTop - g.ph * s / 2) : g.tyIn;
+    if (instant) paper.style.transition = 'none';
+    paper.style.transform = 'translate(' + (-g.pw / 2).toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + s.toFixed(4) + ')';
+    if (instant) { void paper.offsetWidth; paper.style.transition = ''; }
+  }
+
+  function fastForward() {
+    clearT();
+    wrap.classList.add('open', 'away');
+    apply('read', false);
+    hint.classList.add('on');
+    phase = 'read';
+  }
+
+  function finish() {
+    active = false;
+    phase = 'done';
+    stage.classList.remove('on', 'closing');
+    stage.style.display = 'none';
+    window.__letterOn = false;
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('keydown', onKey);
+  }
+
+  function dismiss() {
+    if (phase === 'closing' || !active) return;
+    clearT();
+    phase = 'closing';
+    stage.classList.add('closing');
+    hint.classList.remove('on');
+    if (!reduce) { wrap.classList.remove('open', 'away'); apply('in', false); }
+    T(function () { window.__letterOn = false; }, 140);   /* 幕布淡出的同时，树在背后开始生长 */
+    T(finish, reduce ? 480 : 1080);
+  }
+
+  function onTap() {
+    if (!active) return;
+    if (phase === 'anim') { fastForward(); return; }
+    if (phase === 'read') dismiss();
+  }
+  function onKey(e) {
+    if (!active) return;
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); onTap(); }
+  }
+  function onResize() {
+    if (active && phase !== 'closing') apply(cur, true);
+  }
+  stage.addEventListener('click', onTap);
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('resize', onResize);
+
+  /* 仅调试用：?letterdebug=1 跳过缓冲页直接播信封开场 */
+  if (/[?&]letterdebug=1/.test(qs)) {
+    var spEl = document.getElementById('splash');
+    if (spEl) spEl.style.display = 'none';
+    window.__splashOn = false;
+    setTimeout(function () { window.__letterBegin(); }, 120);
+  }
+
+  window.__letterBegin = function () {
+    if (active) return;
+    active = true;
+    phase = 'anim';
+    stage.style.display = 'block';
+    apply('in', true);
+    void stage.offsetWidth;
+    stage.classList.add('on');
+    if (reduce) { fastForward(); return; }
+    var started = false;
+    function timeline() {
+      if (started || phase !== 'anim') return;
+      started = true;
+      T(function () { wrap.classList.add('open'); }, 640);        /* 封口上翻打开（约 1.6s 翻到位） */
+      T(function () { apply('read', false); }, 1600);            /* 信纸从信封里抽出 */
+      T(function () { wrap.classList.add('away'); }, 2200);      /* 信封淡出 */
+      T(function () { hint.classList.add('on'); phase = 'read'; }, 3180);
+    }
+    if (document.fonts && document.fonts.load) {
+      var done = false;
+      var go = function () { if (done) return; done = true; timeline(); };
+      try {
+        Promise.all([
+          document.fonts.load('20px "Long Cang"', '在这个没有冬青树'),
+          document.fonts.load('20px "Caveat"', 'To: Merry Christmas.')
+        ]).then(go, go);
+      } catch (e) { go(); }
+      setTimeout(go, 420);
+    } else timeline();
+  };
 })();
 </script>
 <canvas id="stage" aria-label="极光下的圣诞树，长按可以碎开看照片"></canvas>
@@ -4624,8 +4935,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     last = now;
     time += dt;
     if (window.__TFIX !== undefined && window.__TFIX !== null) time = window.__TFIX;
-    /* 缓冲页还在时先不长树；缓冲页开始淡出（__splashOn=false）再走原来的出现动画 */
-    if (intro < 1 && !window.__splashOn) intro = Math.min(1, intro + dt / INTRO_DUR);
+    /* 缓冲页 / 信封开场还在时先不长树；都放行（__splashOn=false 且 __letterOn=false）后再走原来的出现动画 */
+    if (intro < 1 && !window.__splashOn && !window.__letterOn) intro = Math.min(1, intro + dt / INTRO_DUR);
 
     for (var i = 0; i < allGifts.length; i++) {
       var g = allGifts[i];
