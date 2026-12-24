@@ -279,6 +279,19 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 .range2 input[type=range]::-moz-range-thumb{pointer-events:auto;cursor:grab;width:15px;height:15px;
   border:none;border-radius:50%;background:#ffd79a;box-shadow:0 0 10px rgba(255,196,107,.7)}
 
+/* ---------- 背景音乐 ---------- */
+.music-now{display:flex;flex-direction:column;gap:4px;min-width:0}
+.music-title{font-size:13.5px;letter-spacing:.06em;color:#ffe9c6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-state{font-size:10.5px;letter-spacing:.06em;color:rgba(226,233,247,.52);min-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-row{display:flex;align-items:center;gap:6px}
+.music-btn{flex:1 1 0;padding:5px 6px;border:1px solid rgba(255,196,107,.36);background:rgba(255,196,107,.08);
+  color:#ffe9c6;cursor:pointer;font-family:"Noto Serif SC",serif;font-size:11px;letter-spacing:.08em;white-space:nowrap;
+  transition:background .2s,border-color .2s,opacity .2s}
+.music-btn:hover{background:rgba(255,196,107,.20);border-color:rgba(255,196,107,.7)}
+.music-btn.play{background:rgba(255,196,107,.22);border-color:rgba(255,196,107,.72)}
+.music-btn:disabled{opacity:.32;cursor:default;background:rgba(255,196,107,.05);border-color:rgba(255,196,107,.16)}
+.music-vol{flex:0 0 auto;font-size:10.5px;letter-spacing:.1em;color:rgba(226,233,247,.55)}
+
 /* ---------- 操作指南 ---------- */
 .guide{position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:center;
   background:rgba(4,6,14,.74);backdrop-filter:blur(4px);padding:24px}
@@ -1516,6 +1529,28 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     </section>
     <section class="ctl">
       <div class="ctl-head">
+        <span>背景音乐</span>
+        <button class="mini-btn" id="musicAdd">添加本地音乐</button>
+        <input type="file" id="musicFile" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.aac" multiple hidden>
+      </div>
+      <div class="music-now">
+        <div class="music-title" id="musicNow">圣诞星 — 周杰伦</div>
+        <div class="music-state" id="musicState">未添加音频 · 点「添加本地音乐」选本地的《圣诞星》</div>
+      </div>
+      <div class="music-row">
+        <button class="music-btn" id="musicPrev">上一首</button>
+        <button class="music-btn play" id="musicToggle">播放</button>
+        <button class="music-btn" id="musicNext">下一首</button>
+        <button class="music-btn" id="musicDel">移除</button>
+      </div>
+      <div class="music-row">
+        <span class="music-vol">音量</span>
+        <input type="range" class="gift-range" id="musicVol" min="0" max="100" step="1" value="60" aria-label="背景音乐音量">
+      </div>
+      <p class="panel-tip">《圣诞星》音频不随页面分发：点右上「添加本地音乐」选你本机的《圣诞星》文件（文件名带“圣诞星”会自动对上），也可添加别的歌；都只存在这台设备里，不上传。第一次点击或触摸页面后自动播放。</p>
+    </section>
+    <section class="ctl">
+      <div class="ctl-head">
         <span>藏在礼物里的照片 <b id="albumCount">0/15</b></span>
         <button class="mini-btn" id="pickMany">添加照片</button>
       </div>
@@ -1540,7 +1575,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       <li><b>看照片</b><span>长按树身碎开，藏照片的礼物跟着散开，照片自己浮出来；点照片可放大。</span></li>
       <li><b>破碎时</b><span>所有礼物飞散，照片自己打开并一直面向屏幕，点照片可放大查看，查看时树暂停旋转。</span></li>
       <li><b>重出现</b><span>右上角循环箭头：树重新长一遍，已经放进去的照片不受影响。</span></li>
-      <li><b>布置</b><span>右侧箭头打开：拖动滑块调整树下礼物、树上彩灯与铃铛的数量、飘雪速度、天上圣诞老人数量；一次可加 15 张照片。</span></li>
+      <li><b>布置</b><span>右侧箭头打开：拖动滑块调整树下礼物、树上彩灯与铃铛的数量、飘雪速度、天上圣诞老人数量、蓝色流星数量；可添加本地背景音乐；一次可加 15 张照片。</span></li>
       <li><b>手势</b><span>开启摄像头后：手掌左右滑动转树，张开手掌破碎，握拳复原；碎开后食指与拇指捏合点照片。</span></li>
     </ul>
     <div class="gfoot"><button class="mini-btn" id="guideClose">知道了</button></div>
@@ -7752,6 +7787,280 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     meteorMinEl.addEventListener('change', saveMeteorRange);
     meteorMaxEl.addEventListener('change', saveMeteorRange);
   }
+  /* ================= 背景音乐 =================
+     默认曲目槽位：《圣诞星》— 周杰伦（版权音频不随页面分发：点「添加本地音乐」选本机的音频文件，
+     文件名带“圣诞星”会自动对到这个槽位）；也可添加任意本地歌曲。
+     音频存在本机 IndexedDB（aurora-noel-music），不上传；第一次点击/触摸页面后自动播放。 */
+  var MUSIC_DB = 'aurora-noel-music', MUSIC_STORE = 'tracks', MUSIC_VOL_KEY = 'aurora-noel-music-vol';
+  var musicAudio = new Audio();
+  musicAudio.preload = 'auto';
+  var musicTracks = [{ id: 'preset-xmas-star', title: '圣诞星', artist: '周杰伦', preset: true, url: '', blob: null }];
+  var musicCur = 0, musicWanted = true, musicErr = false, musicVol = 0.6;
+  try {
+    var mv0 = parseFloat(localStorage.getItem(MUSIC_VOL_KEY));
+    if (isFinite(mv0) && mv0 >= 0 && mv0 <= 1) musicVol = mv0;
+  } catch (e) { /* 忽略 */ }
+  musicAudio.volume = musicVol;
+
+  var musicNowEl = document.getElementById('musicNow');
+  var musicStateEl = document.getElementById('musicState');
+  var musicToggleEl = document.getElementById('musicToggle');
+  var musicPrevEl = document.getElementById('musicPrev');
+  var musicNextEl = document.getElementById('musicNext');
+  var musicDelEl = document.getElementById('musicDel');
+  var musicAddEl = document.getElementById('musicAdd');
+  var musicFileEl = document.getElementById('musicFile');
+  var musicVolEl = document.getElementById('musicVol');
+
+  function musicFmtTime(s) {
+    if (!isFinite(s) || s < 0) return '';
+    s = Math.floor(s);
+    var m = Math.floor(s / 60), r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function syncMusicUI() {
+    var t = musicTracks[musicCur] || musicTracks[0];
+    if (musicNowEl) musicNowEl.textContent = t ? (t.title + (t.artist ? ' — ' + t.artist : '')) : '暂无曲目';
+    var hasSrc = !!(musicAudio.getAttribute('src'));
+    var playing = hasSrc && !musicAudio.paused && !musicAudio.ended;
+    var dur = musicAudio.duration;
+    var timeTxt = (hasSrc && isFinite(dur) && dur > 0) ? (' · ' + musicFmtTime(musicAudio.currentTime) + ' / ' + musicFmtTime(dur)) : '';
+    var st;
+    if (!t) st = '播放列表是空的';
+    else if (!t.url) st = '未添加音频 · 点「添加本地音乐」选本地的《圣诞星》';
+    else if (musicErr) st = '这个文件无法播放，换一个试试';
+    else if (playing) st = '正在播放' + timeTxt;
+    else st = '已暂停' + timeTxt;
+    if (musicStateEl) musicStateEl.textContent = st;
+    if (musicToggleEl) {
+      musicToggleEl.textContent = playing ? '暂停' : '播放';
+      musicToggleEl.disabled = !t || !t.url;
+    }
+    var playables = 0;
+    for (var i = 0; i < musicTracks.length; i++) if (musicTracks[i].url) playables++;
+    if (musicPrevEl) musicPrevEl.disabled = playables < 2;
+    if (musicNextEl) musicNextEl.disabled = playables < 2;
+    if (musicDelEl) musicDelEl.disabled = !(t && t.url);
+  }
+
+  function musicStart() {
+    var t = musicTracks[musicCur];
+    if (!t || !t.url) { syncMusicUI(); return; }
+    musicWanted = true;
+    musicErr = false;
+    var pr = musicAudio.play();
+    if (pr && pr.catch) pr.catch(function () { musicWanted = false; syncMusicUI(); });
+    syncMusicUI();
+  }
+  function musicPause() {
+    musicWanted = false;
+    musicAudio.pause();
+    syncMusicUI();
+  }
+  function musicToggle() {
+    if (musicAudio.paused || musicAudio.ended) musicStart(); else musicPause();
+  }
+  function musicStep(dir) {
+    var n = musicTracks.length;
+    if (!n) return;
+    var i = musicCur;
+    for (var k = 0; k < n; k++) {
+      i = (i + dir + n) % n;
+      if (musicTracks[i].url) {
+        musicCur = i;
+        musicErr = false;
+        musicAudio.src = musicTracks[i].url;
+        try { musicAudio.load(); } catch (e) {}
+        musicStart();
+        return;
+      }
+    }
+  }
+  function musicClearSrc() {
+    try { musicAudio.pause(); } catch (e) {}
+    musicAudio.removeAttribute('src');
+    try { musicAudio.load(); } catch (e) {}
+  }
+
+  musicAudio.addEventListener('play', syncMusicUI);
+  musicAudio.addEventListener('pause', syncMusicUI);
+  musicAudio.addEventListener('timeupdate', syncMusicUI);
+  musicAudio.addEventListener('loadedmetadata', syncMusicUI);
+  musicAudio.addEventListener('ended', function () { musicStep(1); });
+  musicAudio.addEventListener('error', function () {
+    if (musicAudio.getAttribute('src')) { musicErr = true; syncMusicUI(); }
+  });
+
+  function musicDB() {
+    return new Promise(function (res, rej) {
+      var rq;
+      try { rq = indexedDB.open(MUSIC_DB, 1); } catch (e) { rej(e); return; }
+      rq.onupgradeneeded = function () {
+        var db = rq.result;
+        if (!db.objectStoreNames.contains(MUSIC_STORE)) db.createObjectStore(MUSIC_STORE, { keyPath: 'id' });
+      };
+      rq.onsuccess = function () { res(rq.result); };
+      rq.onerror = function () { rej(rq.error); };
+    });
+  }
+  function musicDBAll() {
+    return musicDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var rq = db.transaction(MUSIC_STORE, 'readonly').objectStore(MUSIC_STORE).getAll();
+        rq.onsuccess = function () { res(rq.result || []); };
+        rq.onerror = function () { rej(rq.error); };
+      });
+    });
+  }
+  function musicDBPut(rec) {
+    return musicDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(MUSIC_STORE, 'readwrite');
+        tx.objectStore(MUSIC_STORE).put(rec);
+        tx.oncomplete = function () { res(true); };
+        tx.onerror = function () { rej(tx.error); };
+      });
+    });
+  }
+  function musicDBDel(id) {
+    return musicDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(MUSIC_STORE, 'readwrite');
+        tx.objectStore(MUSIC_STORE).delete(id);
+        tx.oncomplete = function () { res(true); };
+        tx.onerror = function () { rej(tx.error); };
+      });
+    });
+  }
+
+  /* 用 IndexedDB 里的记录重建播放列表：第 0 项永远是《圣诞星》槽位，其后是本地歌曲 */
+  function musicApplyRecords(records, wantId, forcePlay) {
+    var prevId = wantId || (musicTracks[musicCur] && musicTracks[musicCur].id) || 'preset-xmas-star';
+    var wasPlaying = !!(musicAudio.getAttribute('src')) && !musicAudio.paused && !musicAudio.ended;
+    for (var i = 0; i < musicTracks.length; i++) {
+      if (musicTracks[i].url) { try { URL.revokeObjectURL(musicTracks[i].url); } catch (e) {} }
+    }
+    var preset = { id: 'preset-xmas-star', title: '圣诞星', artist: '周杰伦', preset: true, url: '', blob: null };
+    var locals = [];
+    (records || []).slice().sort(function (a, b) { return (a.addedAt || 0) - (b.addedAt || 0); }).forEach(function (r) {
+      if (!r || !r.blob) return;
+      var url = URL.createObjectURL(r.blob);
+      if (r.preset === 'xmas-star') { preset.url = url; preset.blob = r.blob; }
+      else locals.push({ id: r.id, title: r.title || r.name || '未命名', artist: r.artist || '', url: url, blob: r.blob, local: true });
+    });
+    musicTracks = [preset].concat(locals);
+    musicCur = 0;
+    for (var j = 0; j < musicTracks.length; j++) if (musicTracks[j].id === prevId) { musicCur = j; break; }
+    if (!musicTracks[musicCur].url) {
+      for (var k = 0; k < musicTracks.length; k++) if (musicTracks[k].url) { musicCur = k; break; }
+    }
+    var cur = musicTracks[musicCur];
+    musicErr = false;
+    if (cur && cur.url) {
+      var same = musicAudio.getAttribute('src') === cur.url;
+      if (!same) {
+        musicAudio.src = cur.url;
+        try { musicAudio.load(); } catch (e) {}
+      }
+      if (forcePlay || (wasPlaying && !same)) musicStart();
+      else syncMusicUI();
+    } else {
+      musicClearSrc();
+      syncMusicUI();
+    }
+  }
+
+  function musicAddFiles(list) {
+    var files = [];
+    for (var i = 0; i < list.length; i++) {
+      var f = list[i];
+      if (f && (/^audio\//.test(f.type) || /\.(mp3|m4a|wav|flac|ogg|aac|opus)$/i.test(f.name))) files.push(f);
+    }
+    if (!files.length) { showToast('没选到音频文件'); return; }
+    var presetBound = !!(musicTracks[0] && musicTracks[0].url);
+    var added = 0, chain = Promise.resolve(), lastId = '';
+    files.forEach(function (f, n) {
+      chain = chain.then(function () {
+        var base = f.name.replace(/\.[^.]+$/, '');
+        var isXmas = /圣诞星|圣诞之星|christmas\s*star/i.test(base);
+        var artist = '', title = base;
+        var sp = base.indexOf(' - ');
+        if (sp > 0) { artist = base.slice(0, sp).trim(); title = base.slice(sp + 3).trim(); }
+        var rec;
+        if (isXmas && !presetBound) {
+          presetBound = true;
+          rec = { id: 'preset-xmas-star', preset: 'xmas-star', name: f.name, size: f.size, addedAt: Date.now(), blob: f };
+        } else {
+          rec = { id: 't' + Date.now() + '_' + n, name: f.name, title: title, artist: artist, size: f.size, addedAt: Date.now() + n, blob: f };
+        }
+        lastId = rec.id;
+        return musicDBPut(rec).then(function () { added++; });
+      });
+    });
+    chain.then(musicDBAll).then(function (records) {
+      musicApplyRecords(records, lastId, true);
+      showToast('已添加 ' + added + ' 首音乐');
+    }).catch(function () {
+      showToast('添加失败：浏览器不允许本地存储');
+    });
+  }
+
+  function musicDeleteCurrent() {
+    var t = musicTracks[musicCur];
+    if (!t || !t.url) return;
+    var id = t.id, wasPlaying = !musicAudio.paused;
+    var p = id === 'preset-xmas-star' ? musicDBDel('preset-xmas-star') : musicDBDel(id);
+    p.then(function () { musicClearSrc(); return musicDBAll(); }).then(function (records) {
+      musicApplyRecords(records, 'preset-xmas-star', false);
+      var cur = musicTracks[musicCur];
+      if (cur && cur.url && wasPlaying) musicStart();
+      showToast(id === 'preset-xmas-star' ? '已移除《圣诞星》的本地音频' : '已移除这首音乐');
+    }).catch(function () { showToast('删除失败'); });
+  }
+
+  (function initMusic() {
+    if (musicVolEl) {
+      musicVolEl.value = String(Math.round(musicVol * 100));
+      musicVolEl.addEventListener('input', function () {
+        var v = clamp(parseInt(musicVolEl.value, 10) || 0, 0, 100);
+        musicVol = v / 100;
+        musicAudio.volume = musicVol;
+      });
+      musicVolEl.addEventListener('change', function () {
+        try { localStorage.setItem(MUSIC_VOL_KEY, String(musicVol)); } catch (e) { /* 忽略 */ }
+      });
+    }
+    if (musicToggleEl) musicToggleEl.addEventListener('click', musicToggle);
+    if (musicPrevEl) musicPrevEl.addEventListener('click', function () { musicStep(-1); });
+    if (musicNextEl) musicNextEl.addEventListener('click', function () { musicStep(1); });
+    if (musicDelEl) musicDelEl.addEventListener('click', musicDeleteCurrent);
+    if (musicAddEl && musicFileEl) {
+      musicAddEl.addEventListener('click', function () { musicFileEl.value = ''; musicFileEl.click(); });
+      musicFileEl.addEventListener('change', function () {
+        var fl = musicFileEl.files;
+        if (fl && fl.length) musicAddFiles(Array.prototype.slice.call(fl));
+        musicFileEl.value = '';
+      });
+    }
+    syncMusicUI();
+    musicDBAll().then(function (records) {
+      musicApplyRecords(records);
+    }).catch(function () { syncMusicUI(); });
+    /* 浏览器不允许无交互自动出声：第一次点击 / 触摸 / 按键时开始放背景音乐 */
+    var kick = function (ev) {
+      window.removeEventListener('pointerdown', kick, true);
+      window.removeEventListener('keydown', kick, true);
+      window.removeEventListener('touchstart', kick, true);
+      var tg = ev && ev.target;
+      if (tg && tg.closest && tg.closest('#musicToggle,#musicPrev,#musicNext,#musicDel,#musicAdd,#musicFile,#musicVol')) return;
+      if (musicWanted && musicAudio.paused && musicTracks[musicCur] && musicTracks[musicCur].url) musicStart();
+    };
+    window.addEventListener('pointerdown', kick, true);
+    window.addEventListener('keydown', kick, true);
+    window.addEventListener('touchstart', kick, true);
+  })();
+
   /* 面板开合：收起时右侧只剩一个箭头 */
   function setPanel(open) {
     panel.classList.toggle('open', open);
