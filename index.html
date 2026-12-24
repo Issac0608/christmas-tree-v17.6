@@ -291,6 +291,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 .music-btn.play{background:rgba(255,196,107,.22);border-color:rgba(255,196,107,.72)}
 .music-btn:disabled{opacity:.32;cursor:default;background:rgba(255,196,107,.05);border-color:rgba(255,196,107,.16)}
 .music-vol{flex:0 0 auto;font-size:10.5px;letter-spacing:.1em;color:rgba(226,233,247,.55)}
+.music-url{flex:1 1 auto;min-width:0;height:24px;padding:0 8px;border:1px solid rgba(255,196,107,.26);
+  background:rgba(8,14,26,.5);color:#ffe9c6;font-family:"Noto Sans SC","Noto Serif SC",sans-serif;
+  font-size:10.5px;letter-spacing:.02em;outline:none}
+.music-url::placeholder{color:rgba(226,233,247,.35)}
+.music-url:focus{border-color:rgba(255,196,107,.65)}
+.music-row .music-btn.url-add{flex:0 0 auto;padding:4px 10px}
 
 /* ---------- 操作指南 ---------- */
 .guide{position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:center;
@@ -1547,7 +1553,11 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         <span class="music-vol">音量</span>
         <input type="range" class="gift-range" id="musicVol" min="0" max="100" step="1" value="60" aria-label="背景音乐音量">
       </div>
-      <p class="panel-tip">《圣诞星》音频不随页面分发：点右上「添加本地音乐」选你本机的《圣诞星》文件（文件名带“圣诞星”会自动对上），也可添加别的歌；都只存在这台设备里，不上传。第一次点击或触摸页面后自动播放。</p>
+      <div class="music-row">
+        <input type="text" class="music-url" id="musicUrl" placeholder="或粘贴网络音频直链 https://…mp3 / m4a" spellcheck="false" autocomplete="off" aria-label="网络音频链接">
+        <button class="music-btn url-add" id="musicUrlAdd">添加链接</button>
+      </div>
+      <p class="panel-tip">《圣诞星》音频不随页面分发：点右上「添加本地音乐」选本机的《圣诞星》文件，或粘贴网络音频直链（文件名/链接带“圣诞星”会自动对上槽位）；也可添加别的歌。文件只存在这台设备里、不上传；第一次点击或触摸页面后自动播放。</p>
     </section>
     <section class="ctl">
       <div class="ctl-head">
@@ -7811,6 +7821,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   var musicAddEl = document.getElementById('musicAdd');
   var musicFileEl = document.getElementById('musicFile');
   var musicVolEl = document.getElementById('musicVol');
+  var musicUrlEl = document.getElementById('musicUrl');
+  var musicUrlAddEl = document.getElementById('musicUrlAdd');
 
   function musicFmtTime(s) {
     if (!isFinite(s) || s < 0) return '';
@@ -7939,15 +7951,16 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     var prevId = wantId || (musicTracks[musicCur] && musicTracks[musicCur].id) || 'preset-xmas-star';
     var wasPlaying = !!(musicAudio.getAttribute('src')) && !musicAudio.paused && !musicAudio.ended;
     for (var i = 0; i < musicTracks.length; i++) {
-      if (musicTracks[i].url) { try { URL.revokeObjectURL(musicTracks[i].url); } catch (e) {} }
+      if (musicTracks[i].url && musicTracks[i].url.indexOf('blob:') === 0) { try { URL.revokeObjectURL(musicTracks[i].url); } catch (e) {} }
     }
     var preset = { id: 'preset-xmas-star', title: '圣诞星', artist: '周杰伦', preset: true, url: '', blob: null };
     var locals = [];
     (records || []).slice().sort(function (a, b) { return (a.addedAt || 0) - (b.addedAt || 0); }).forEach(function (r) {
-      if (!r || !r.blob) return;
-      var url = URL.createObjectURL(r.blob);
-      if (r.preset === 'xmas-star') { preset.url = url; preset.blob = r.blob; }
-      else locals.push({ id: r.id, title: r.title || r.name || '未命名', artist: r.artist || '', url: url, blob: r.blob, local: true });
+      if (!r) return;
+      var url = r.blob ? URL.createObjectURL(r.blob) : (r.url || '');   /* 本地文件用 blob: URL，网络音频直接用 http(s) 直链 */
+      if (!url) return;
+      if (r.preset === 'xmas-star') { preset.url = url; preset.blob = r.blob || null; }
+      else locals.push({ id: r.id, title: r.title || r.name || '未命名', artist: r.artist || '', url: url, blob: r.blob || null, local: true });
     });
     musicTracks = [preset].concat(locals);
     musicCur = 0;
@@ -8006,6 +8019,36 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     });
   }
 
+  function musicAddUrl(raw) {
+    var u = (raw || '').trim();
+    if (!u) { showToast('请粘贴音频链接'); return; }
+    if (!/^https?:\/\//i.test(u)) { showToast('链接要以 http:// 或 https:// 开头'); return; }
+    var uDec = u;
+    try { uDec = decodeURIComponent(u); } catch (e) { /* 保持原样 */ }
+    var path = u.split('#')[0].split('?')[0];
+    var rawName = path.substring(path.lastIndexOf('/') + 1);
+    try { rawName = decodeURIComponent(rawName); } catch (e) { /* 保持原样 */ }
+    if (!rawName) rawName = '网络音乐';
+    var base = rawName.replace(/\.[^.]+$/, '') || '网络音乐';
+    var isXmas = /圣诞星|圣诞之星|christmas\s*star/i.test(uDec);
+    var artist = '', title = base;
+    var sp = base.indexOf(' - ');
+    if (sp > 0) { artist = base.slice(0, sp).trim(); title = base.slice(sp + 3).trim(); }
+    var presetBound = !!(musicTracks[0] && musicTracks[0].url);
+    var rec;
+    if (isXmas && !presetBound) {
+      rec = { id: 'preset-xmas-star', preset: 'xmas-star', name: rawName, url: u, addedAt: Date.now() };
+    } else {
+      rec = { id: 'u' + Date.now(), name: rawName, title: title, artist: artist, url: u, addedAt: Date.now() };
+    }
+    musicDBPut(rec).then(musicDBAll).then(function (records) {
+      musicApplyRecords(records, rec.id, true);
+      showToast(rec.preset === 'xmas-star' ? '已绑定《圣诞星》网络音频' : '已添加网络音乐');
+    }).catch(function () {
+      showToast('添加失败：无法保存到本地');
+    });
+  }
+
   function musicDeleteCurrent() {
     var t = musicTracks[musicCur];
     if (!t || !t.url) return;
@@ -8043,6 +8086,14 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
         musicFileEl.value = '';
       });
     }
+    if (musicUrlAddEl && musicUrlEl) {
+      var submitMusicUrl = function () {
+        var v = musicUrlEl.value;
+        if (v && v.trim()) { musicAddUrl(v); musicUrlEl.value = ''; }
+      };
+      musicUrlAddEl.addEventListener('click', submitMusicUrl);
+      musicUrlEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitMusicUrl(); } });
+    }
     syncMusicUI();
     musicDBAll().then(function (records) {
       musicApplyRecords(records);
@@ -8053,7 +8104,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       window.removeEventListener('keydown', kick, true);
       window.removeEventListener('touchstart', kick, true);
       var tg = ev && ev.target;
-      if (tg && tg.closest && tg.closest('#musicToggle,#musicPrev,#musicNext,#musicDel,#musicAdd,#musicFile,#musicVol')) return;
+      if (tg && tg.closest && tg.closest('#musicToggle,#musicPrev,#musicNext,#musicDel,#musicAdd,#musicFile,#musicVol,#musicUrl,#musicUrlAdd')) return;
       if (musicWanted && musicAudio.paused && musicTracks[musicCur] && musicTracks[musicCur].url) musicStart();
     };
     window.addEventListener('pointerdown', kick, true);
