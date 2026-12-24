@@ -3052,9 +3052,14 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     grd.addColorStop(1, 'rgba(6,11,24,0.96)');
     ctx.fillStyle = grd;
     ctx.fillRect(0, gy, W, H - gy);
+  }
 
+  /* 树脚地面光亮：单独动态绘制；开场流星阶段隐藏，树开始生长后再淡入 */
+  function drawGroundGlow(a) {
+    if (a <= 0.003) return;
     var gy2 = cy + treeH * 0.50;
     ctx.save();
+    ctx.globalAlpha = a;
     ctx.translate(cx, gy2);
     ctx.scale(1, 0.30);
 
@@ -5635,6 +5640,8 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   /* 兼容老调试参数：nonsplash / tfix / splash=0 默认跳过开场；加 ?opening=1 或 ?openingfix= 可强制播放 */
   var OPEN_SKIP = !OPEN_DBG.force && (/[?&](nonsplash|tfix)=/.test(location.search || '') || /[?&]splash=0/.test(location.search || ''));
   var opening = { active: false, started: false, done: false, skipped: false, t: 0, evIdx: 0, meteors: [], sparks: [], ripples: [], flashes: [], metSpr: null };
+  /* 开场流星降落阶段（最亮流星弹完两次、树开始生成之前）：礼物 / 树脚粒子 / 地面光亮都不出现 */
+  function openingBlocking() { return opening.active && !opening.done; }
 
   function makeOpenMeteorSpr() {
     var c = document.createElement('canvas'); c.width = 512; c.height = 96;
@@ -6024,6 +6031,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     drawMeteors();
     drawSantas();
     drawBgLayer();
+    drawGroundGlow(openingBlocking() ? 0 : clamp(intro / 0.22, 0, 1));
     drawOpeningFx(time);
     /* 按要求取消地面雪花/雪屑（drawGroundDust 不再调用） */
 
@@ -6032,9 +6040,12 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
 
-    drawTreeAndGifts(time);
-    drawGarland(time);
-    drawRibbons(time, shatter.level);
+    if (!openingBlocking()) {
+      /* 开场流星阶段先不画树、礼物、灯带和树脚粒子（礼物和树脚光亮等树开始生成后再出现） */
+      drawTreeAndGifts(time);
+      drawGarland(time);
+      drawRibbons(time, shatter.level);
+    }
     /* 按要求取消圣诞树水面倒影：不再调用 drawWaterReflect */
     drawShatterHaze();
     drawFloatSparks(time);
