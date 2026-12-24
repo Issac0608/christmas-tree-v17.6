@@ -1489,6 +1489,11 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
              aria-label="天上圣诞老人数量">
     </section>
     <section class="ctl">
+      <div class="ctl-head"><span>天上蓝色流星数量</span><b id="meteorNum">3</b></div>
+      <input type="range" class="gift-range" id="meteorRange" min="0" max="20" step="1" value="3"
+             aria-label="天上蓝色流星数量">
+    </section>
+    <section class="ctl">
       <div class="ctl-head">
         <span>藏在礼物里的照片 <b id="albumCount">0/15</b></span>
         <button class="mini-btn" id="pickMany">添加照片</button>
@@ -2168,6 +2173,15 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     try {
       var v = parseInt(localStorage.getItem(SANTA_KEY), 10);
       if (v >= 0 && v <= 99) { santaCount = v; santaUserSet = true; }
+    } catch (e) { /* 忽略 */ }
+  })();
+  /* 蓝色流星数量（0–20，默认 3）：每阵一次落下这么多颗 */
+  var METEOR_KEY = 'aurora-noel-meteor-count';
+  var meteorCount = 3, meteorUserSet = false;
+  (function readMeteorCount() {
+    try {
+      var v = parseInt(localStorage.getItem(METEOR_KEY), 10);
+      if (v >= 0 && v <= 20) { meteorCount = v; meteorUserSet = true; }
     } catch (e) { /* 忽略 */ }
   })();
 
@@ -5387,6 +5401,123 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
     }
   }
 
+  /* ================= 蓝色流星 =================
+     天空时不时落下一阵蓝色流星（冰蓝亮芯 + 深蓝光晕拖尾），斜着划向树后的地平线；
+     数量在「圣诞布置」里可调（0–20），每阵一次落这么多颗，错开时间、落点与快慢。 */
+  var meteors = [], meteorClock = 0, meteorNext = 2.6, meteorSpawnQ = [];
+  var METEOR_DBG = (function () {
+    var o = { test: false, n: -1 };
+    try {
+      var q = location.search || '';
+      o.test = /[?&]meteortest=1/.test(q);
+      var m = /[?&]meteorN=(\d+)/.exec(q);
+      if (m) o.n = clamp(parseInt(m[1], 10) || 0, 0, 20);
+    } catch (e) {}
+    return o;
+  })();
+  if (METEOR_DBG.test) meteorNext = 1.0;
+
+  function spawnMeteorBurst() {
+    var n = METEOR_DBG.n >= 0 ? METEOR_DBG.n : Math.round(meteorCount);
+    if (n <= 0 || !W || !H) return;
+    var base = Math.min(W, H);
+    var spread = Math.min(3.4, 0.55 + n * 0.16);           /* 一阵里各颗错开的总时长（秒） */
+    for (var i = 0; i < n; i++) {
+      var dir = Math.random() < 0.5 ? 1 : -1;              /* 往左下还是右下 */
+      var ang = (24 + Math.random() * 22) * Math.PI / 180; /* 与竖直方向夹角 24°–46° */
+      var speed = base * (0.75 + Math.random() * 0.50);    /* 像素/秒 */
+      var len = base * (0.17 + Math.random() * 0.10);      /* 拖尾长度 */
+      var wdt = clamp(base * 0.0042, 1.8, 3.6) * (0.8 + Math.random() * 0.5);
+      var sy = -H * (0.02 + Math.random() * 0.16);
+      var stopY = H * (0.66 + Math.random() * 0.12);       /* 落到树后地平线附近隐去 */
+      var vy = speed * Math.cos(ang);
+      var dy = stopY - sy;
+      var dxTot = Math.tan(ang) * dy * dir;
+      /* 落点均匀铺满整条天际线，起点由落点倒推，保证每颗都真的划过画面 */
+      var ex = W * ((i + 0.15 + Math.random() * 0.7) / n);
+      meteorSpawnQ.push({
+        delay: Math.random() * spread, t: 0,
+        sx: ex - dxTot, sy: sy,
+        vx: dxTot / (dy / vy), vy: vy, tStop: dy / vy,
+        len: len, w: wdt,
+        tint: Math.random(),
+        flick: 0.82 + Math.random() * 0.36,
+        twP: Math.random() * 6.283
+      });
+    }
+  }
+
+  function updateMeteors(dt) {
+    if (window.__splashOn || window.__letterOn) return;
+    if (intro < 1) return;
+    meteorClock += dt;
+    if (meteorClock >= meteorNext) {
+      meteorNext = meteorClock + 5.5 + Math.random() * 3.5;   /* 每 5.5–9 秒来一阵 */
+      spawnMeteorBurst();
+    }
+    for (var i = meteorSpawnQ.length - 1; i >= 0; i--) {
+      var q = meteorSpawnQ[i];
+      q.delay -= dt;
+      if (q.delay <= 0) { meteors.push(q); meteorSpawnQ.splice(i, 1); }
+    }
+    for (var j = meteors.length - 1; j >= 0; j--) {
+      if (meteors[j].t >= meteors[j].tStop) meteors.splice(j, 1);
+      else meteors[j].t += dt;
+    }
+  }
+
+  function drawMeteors() {
+    if (METEOR_DBG.test) window.__meteorDbg = { clock: Math.round(meteorClock * 100) / 100, next: Math.round(meteorNext * 100) / 100, active: meteors.length, queued: meteorSpawnQ.length, total: meteors.length + meteorSpawnQ.length };
+    if (!meteors.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    for (var i = 0; i < meteors.length; i++) {
+      var m = meteors[i];
+      var t = m.t;
+      var x = m.sx + m.vx * t, y = m.sy + m.vy * t;
+      var sp = Math.sqrt(m.vx * m.vx + m.vy * m.vy);
+      var ux = m.vx / sp, uy = m.vy / sp;
+      var k = t / m.tStop;
+      var a = clamp(t / 0.10, 0, 1) * clamp((1 - k) / 0.16, 0, 1) * m.flick;   /* 快速亮起、临近地平线淡出 */
+      if (a <= 0.01) continue;
+      var tw = 0.86 + 0.14 * Math.sin(time * 13 + m.twP);
+      var L = m.len * (0.55 + 0.45 * Math.min(1, t / 0.18)) * tw;
+      var tx = x - ux * L, ty = y - uy * L;
+      var c1 = m.tint < 0.5 ? '150,214,255' : '126,178,255';
+      /* 外层宽光晕 */
+      var g = ctx.createLinearGradient(x, y, tx, ty);
+      g.addColorStop(0, 'rgba(214,240,255,' + (0.85 * a).toFixed(3) + ')');
+      g.addColorStop(0.20, 'rgba(' + c1 + ',' + (0.52 * a).toFixed(3) + ')');
+      g.addColorStop(0.55, 'rgba(56,136,255,' + (0.24 * a).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(26,70,210,0)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = m.w * 3.6;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
+      /* 内层亮芯 */
+      var L2 = L * 0.74, tx2 = x - ux * L2, ty2 = y - uy * L2;
+      var g2 = ctx.createLinearGradient(x, y, tx2, ty2);
+      g2.addColorStop(0, 'rgba(255,255,255,' + (0.98 * a).toFixed(3) + ')');
+      g2.addColorStop(0.22, 'rgba(196,234,255,' + (0.86 * a).toFixed(3) + ')');
+      g2.addColorStop(0.66, 'rgba(84,158,255,' + (0.34 * a).toFixed(3) + ')');
+      g2.addColorStop(1, 'rgba(52,112,255,0)');
+      ctx.strokeStyle = g2;
+      ctx.lineWidth = m.w;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx2, ty2); ctx.stroke();
+      /* 头部亮点 + 蓝色光晕 */
+      var hr = m.w * 3.0;
+      var rg = ctx.createRadialGradient(x, y, 0, x, y, hr);
+      rg.addColorStop(0, 'rgba(244,251,255,' + (0.96 * a).toFixed(3) + ')');
+      rg.addColorStop(0.30, 'rgba(118,194,255,' + (0.58 * a).toFixed(3) + ')');
+      rg.addColorStop(1, 'rgba(36,104,255,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(x, y, hr, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(250,253,255,' + (0.95 * a).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(x, y, m.w * 0.85, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   /* ================= 组合渲染 ================= */
   function renderFrame() {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -5394,6 +5525,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
     drawSky(time);
     drawAurora(time);
+    drawMeteors();
     drawSantas();
     drawBgLayer();
     /* 按要求取消地面雪花/雪屑（drawGroundDust 不再调用） */
@@ -5507,6 +5639,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
 
     updateSnow(dt);
     updateSantas(dt);
+    updateMeteors(dt);
     updateCamMatrix();
     /* 看照片时树本来就是停转的、又被弹层压暗，主画布隔一帧画一次，
        省下来的时间全部让给照片那层粒子，粒子动画就能跑满 60 */
@@ -7550,6 +7683,23 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
       try { localStorage.setItem(SANTA_KEY, String(santaCount)); } catch (e) { /* 忽略 */ }
     });
   }
+  /* 天上蓝色流星数量 */
+  var meteorRange = document.getElementById('meteorRange');
+  var meteorNumEl = document.getElementById('meteorNum');
+  function syncMeteorUI() {
+    if (meteorRange) meteorRange.value = String(meteorCount);
+    if (meteorNumEl) meteorNumEl.textContent = String(meteorCount);
+  }
+  if (meteorRange) {
+    meteorRange.addEventListener('input', function () {
+      meteorCount = clamp(parseInt(meteorRange.value, 10) || 0, 0, 20);
+      meteorUserSet = true;
+      if (meteorNumEl) meteorNumEl.textContent = String(meteorCount);
+    });
+    meteorRange.addEventListener('change', function () {
+      try { localStorage.setItem(METEOR_KEY, String(meteorCount)); } catch (e) { /* 忽略 */ }
+    });
+  }
   /* 面板开合：收起时右侧只剩一个箭头 */
   function setPanel(open) {
     panel.classList.toggle('open', open);
@@ -7574,6 +7724,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   syncBellUI();
   syncSnowUI();
   syncSantaUI();
+  syncMeteorUI();
 
   /* 左下说明条：可叉掉（本次浏览内隐藏，刷新即恢复） */
   var legendEl = document.getElementById('legend');
@@ -8162,6 +8313,7 @@ input[type=range].gift-range::-moz-range-thumb{width:15px;height:15px;border:non
   syncBellUI();
   syncSnowUI();
   syncSantaUI();
+  syncMeteorUI();
   tickCountdown();
   setInterval(tickCountdown, 1000);
 
